@@ -1,0 +1,37 @@
+@startuml
+title Компоненты локальной учебной версии
+left to right direction
+actor "Пользователь" as U
+node "Браузер" {
+  component "Интерфейс React" as UI
+}
+node "Процесс Django / Python" {
+  component "REST API\nDjango REST Framework" as API
+  component "Сервисы операций\ncatalog/services.py" as S
+  component "Поиск и модели\nDjango ORM" as ORM
+  component "Локальный планировщик\ncatalog/maintenance.py" as Scheduler
+  component "Фоновые проверки\ncatalog/tasks.py" as Tasks
+}
+database "SQLite\ndb.sqlite3" as DB
+artifact "Приватные вложения\nmedia/" as Files
+artifact "Резервные копии\nbackups/" as Backup
+U -- UI : взаимодействует
+UI ..> API : HTTP / JSON; JWT для защищённых запросов
+API ..> S : согласование, расчёты, завершение
+API ..> ORM : чтение и сохранение данных
+S ..> ORM : изменение данных
+ORM ..> DB : SQL
+API ..> Files : скачивание после проверки прав
+Scheduler ..> Tasks : периодический запуск
+Tasks ..> S : автоприёмка
+Tasks ..> ORM : подбор и проверки
+Scheduler ..> Backup : создание суточной копии SQLite
+note bottom of Scheduler
+  Запускается вместе с runserver.
+  Отдельный Redis / Celery Worker не требуется.
+end note
+note bottom of DB
+  PostgreSQL — отдельный вариант конфигурации.
+  Банк и внешние API не входят в учебный сценарий.
+end note
+@enduml

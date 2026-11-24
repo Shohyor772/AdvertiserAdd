@@ -1,0 +1,53 @@
+@startuml
+title Варианты использования — учебная версия AdvertiserAdd
+left to right direction
+actor "Рекламодатель" as A
+actor "Блогер" as B
+actor "Администратор" as M
+rectangle "AdvertiserAdd — веб-сервис рекламного сотрудничества" {
+  usecase "Регистрация и вход" as Login
+  usecase "Найти блогера\nФильтры и сортировка" as Search
+  usecase "Создать кампанию" as Campaign
+  usecase "Отправить предложение\nЦена и задание" as Proposal
+  usecase "Обсудить и согласовать\nусловия" as Negotiate
+  usecase "Создать тестовый резерв" as Reserve
+  usecase "Принять результат /\nвернуть на доработку" as Accept
+  usecase "Открыть спор" as Dispute
+  usecase "Оставить отзыв" as Review
+  usecase "Заполнить профиль\nи статистику" as Profile
+  usecase "Откликнуться на кампанию" as Response
+  usecase "Сдать работу\nСсылка на публикацию" as Submit
+  usecase "Рассмотреть спор\nи вынести решение" as Resolve
+  usecase "Управлять пользователями\nи проверкой профилей" as Moderate
+  usecase "Управлять доступом\nк аналитике" as Premium
+}
+A -- Login
+B -- Login
+A -- Search
+A -- Campaign
+A -- Proposal
+A -- Negotiate
+B -- Negotiate
+A -- Reserve
+A -- Accept
+A -- Dispute
+A -- Review
+B -- Review
+B -- Profile
+B -- Response
+B -- Submit
+M -- Resolve
+M -- Moderate
+M -- Premium
+note bottom of Reserve
+  Реальных денежных переводов нет.
+end note
+note bottom of Review
+  Предусловие: сделка завершена;
+  автор является её участником.
+end note
+note bottom of Moderate
+  Доступ администратора определяется is_staff.
+  Вход — предусловие защищённых действий.
+end note
+@enduml

@@ -1,0 +1,33 @@
+@startuml
+title Состояния учебной сделки
+hide empty description
+state "Ожидание оплаты\nawaiting_payment" as Waiting
+state "В работе\nin_progress" as Working
+state "Сдано\nsubmitted" as Submitted
+state "Доработка\nrevision" as Revision
+state "Спор\ndisputed" as Disputed
+state "Завершено\ncompleted" as Completed
+state "Возврат\nrefunded" as Refunded
+[*] --> Waiting : Условия приняты другой стороной
+Waiting --> Working : Рекламодатель создаёт тестовый резерв
+Working --> Submitted : Блогер сдаёт HTTPS-ссылку
+Submitted --> Revision : Рекламодатель указывает замечания
+Revision --> Submitted : Блогер повторно сдаёт работу
+Submitted --> Completed : Приёмка рекламодателем\nили автоприёмка спустя 3 дня
+Working --> Disputed : Рекламодатель открывает спор
+Submitted --> Disputed : Рекламодатель открывает спор
+Revision --> Disputed : Рекламодатель открывает спор
+Disputed --> Completed : Решение администратора в пользу блогера
+Disputed --> Refunded : Решение администратора в пользу рекламодателя
+Completed --> [*]
+Refunded --> [*]
+note right of Disputed
+  Обычная приёмка запрещена.
+  Решение сопровождается учебным расчётом.
+end note
+note bottom of Completed
+  Автоприёмка проверяется работающим планировщиком.
+  Три дня отсчитываются от последней сдачи.
+  Расчёты тестовые и выполняются однократно.
+end note
+@enduml

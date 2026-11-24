@@ -1,0 +1,33 @@
+@startuml
+title Последовательность создания тестового резерва
+actor "Рекламодатель" as A
+participant "React" as UI
+participant "Django API" as API
+participant "Сервис сделки" as S
+database "База данных" as DB
+autonumber
+note over A,DB
+  Предусловия: вход выполнен; условия согласованы;
+  сделка в awaiting_payment; DEBUG=true, PAYMENT_MODE=test.
+end note
+A -> UI : Нажать «Создать тестовый резерв»
+UI -> API : POST /api/deals/{id}/pay/ + JWT
+API -> API : Аутентификация и доступ к сделке
+API -> S : confirm_test_payment(deal_id, user)
+group Транзакция
+  S -> DB : Загрузить сделку\nБлокировка строки при PostgreSQL
+  DB --> S : Сделка и участники
+  S -> S : Проверить тестовый режим,\nрекламодателя и awaiting_payment
+  S -> DB : Payment.status = held\nLedgerEntry.kind = hold\nDeal.status = in_progress
+  S -> DB : Сохранить уведомление блогеру
+end
+S --> API : Обновлённая сделка
+API --> UI : 200 + JSON сделки
+UI --> A : Показать статус «В работе»
+note over API,DB
+  При ошибке проверок операция отклоняется.
+  Незавершённые изменения транзакции откатываются.
+  Повторный резерв для оплаченной сделки запрещён.
+  Реальных денег и запроса к банку нет.
+end note
+@enduml
