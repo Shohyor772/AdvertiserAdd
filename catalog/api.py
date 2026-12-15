@@ -17,9 +17,41 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer, OpenApiTypes, OpenApiParameter
 from .models import *
+from . import gateway
 from .serializers import *
 from .search import search_bloggers, SearchParams
-from .services import participant, require_role, notify, agreement, confirm_test_payment, complete, resolve_dispute
+from .services import participant, require_role, notify, agreement, confirm_test_payment, complete, resolve_dispute, wallet_summary
+
+
+@extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
+@api_view(['GET', 'POST'])
+def wallet(request):
+    if settings.PAYMENT_MODE != 'test' or not settings.DEBUG:
+        raise PermissionDenied()
+    if request.method == 'POST':
+        require_role(request.user, 'advertiser')
+        key = serializers.UUIDField().run_validation(request.data.get('key'))
+        credit, _ = WalletCredit.objects.get_or_create(key=key, defaults={'user':request.user, 'amount':50000})
+        if credit.user_id != request.user.pk:
+            raise ValidationError('Неверный идентификатор пополнения.')
+    return Response(wallet_summary(request.user))
+
+
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: None})
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def payment_notification(request):
+    if settings.PAYMENT_MODE != 'yookassa_test':
+        raise PermissionDenied()
+    obj = request.data.get('object')
+    if not isinstance(obj, dict) or not isinstance(obj.get('id'), str) or not obj['id']:
+        raise ValidationError('Требуется идентификатор операции.')
+    # Never use the webhook's amount, recipient, event or status as proof of payment.
+    p = Payment.objects.filter(Q(provider_id=obj['id']) | Q(settlement_id=obj['id']),
+                               gateway='yookassa', is_test=True).first()
+    if p and (p.status == 'pending' or p.settlement_id):
+        gateway.reconcile(p.deal_id)
+    return Response(status=200)
 
 
 class LoginThrottle(AnonRateThrottle):
@@ -239,12 +271,29 @@ class DealViewSet(viewsets.ReadOnlyModelViewSet):
         if self.request.user.is_staff:
             return qs
         return qs.filter(Q(proposal__advertiser=self.request.user) | Q(proposal__blogger__user=self.request.user))
-    @extend_schema(request=None, responses=DealSerializer)
+    @extend_schema(request=None, responses=OpenApiTypes.OBJECT,
+                   description='Резерв с учебного баланса или confirmation_url для тестовой ЮKassa.')
     @action(detail=True, methods=['post'])
     def pay(self, request, pk=None):
         d = self.get_object()
+        if settings.PAYMENT_MODE == 'yookassa_test':
+            gateway.prepare(d.pk, request.user)
+            url = gateway.reconcile(d.pk, checkout=True)
+            return Response({'confirmation_url':url})
         d = confirm_test_payment(d.pk, request.user)
         return Response(self.get_serializer(d).data)
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=DealSerializer)
+    @action(detail=True, methods=['post'])
+    def sync(self, request, pk=None):
+        d = self.get_object()
+        if settings.PAYMENT_MODE != 'yookassa_test' or not hasattr(d, 'payment'):
+            raise ValidationError('Сверка недоступна.')
+        if request.data.get('retry') is True:
+            if not request.user.is_staff and request.user.pk != d.proposal.advertiser_id:
+                raise PermissionDenied()
+            gateway.retry_failed(d.pk)
+        gateway.reconcile(d.pk)
+        return Response(self.get_serializer(self.get_object()).data)
     @extend_schema(request=inline_serializer('Publication', fields={'publication_url':serializers.URLField()}), responses=DealSerializer)
     @action(detail=True, methods=['post'])
     @transaction.atomic

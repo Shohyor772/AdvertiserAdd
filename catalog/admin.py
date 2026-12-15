@@ -3,6 +3,7 @@ from django.utils.html import format_html
 from rest_framework.exceptions import APIException
 from .models import BloggerProfile, Proposal, Campaign, ChatMessage, Deal, Dispute, Payment, LedgerEntry, Review, Notification, SavedSearch
 from .services import resolve_dispute
+from .models import WalletCredit
 
 admin.site.site_header = 'Blogger Marketplace'
 admin.site.site_title = 'Управление платформой'
@@ -55,5 +56,5 @@ class DisputeAdmin(ReadOnlyAdmin):
     def refund_advertiser(self, request, queryset):
         self.apply_decision(request, queryset, 'advertiser')
 
-for model in [Payment, LedgerEntry, Review, ChatMessage, Notification, SavedSearch, Campaign]:
+for model in [Payment, LedgerEntry, WalletCredit, Review, ChatMessage, Notification, SavedSearch, Campaign]:
     admin.site.register(model, ReadOnlyAdmin)

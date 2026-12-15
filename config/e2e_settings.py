@@ -2,6 +2,9 @@
 from .settings import *
 
 DEBUG = True
+EDUCATIONAL_MODE = True
+SOCIAL_AUTH_ENABLED = False
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'tmp' / 'e2e.sqlite3'}}
 MEDIA_ROOT = BASE_DIR / 'tmp' / 'e2e-media'
 PAYMENT_MODE = 'test'

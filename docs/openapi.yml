@@ -20,6 +20,37 @@ paths:
                 items:
                   $ref: '#/components/schemas/CategoryAnalytics'
           description: ''
+  /api/auth/demo/:
+    post:
+      operationId: auth_demo_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/auth/exchange/:
     post:
       operationId: auth_exchange_create
@@ -59,6 +90,36 @@ paths:
       - jwtAuth: []
       - cookieAuth: []
       - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/auth/telegram/channel/:
+    post:
+      operationId: auth_telegram_channel_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
       responses:
         '200':
           content:
@@ -482,6 +543,7 @@ paths:
   /api/deals/{id}/pay/:
     post:
       operationId: deals_pay_create
+      description: Резерв с учебного баланса или confirmation_url для тестовой ЮKassa.
       parameters:
       - in: path
         name: id
@@ -499,7 +561,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Deal'
+                type: object
+                additionalProperties: {}
           description: ''
   /api/deals/{id}/revise/:
     post:
@@ -559,6 +622,42 @@ paths:
             schema:
               $ref: '#/components/schemas/PublicationRequest'
         required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deal'
+          description: ''
+  /api/deals/{id}/sync/:
+    post:
+      operationId: deals_sync_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this deal.
+        required: true
+      tags:
+      - deals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
       security:
       - jwtAuth: []
       - cookieAuth: []
@@ -1048,6 +1147,32 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/payments/notifications/:
+    post:
+      operationId: payments_notifications_create
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          description: No response body
   /api/profile/:
     get:
       operationId: profile_retrieve
@@ -1708,6 +1833,51 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/wallet/:
+    get:
+      operationId: wallet_retrieve
+      tags:
+      - wallet
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: wallet_create
+      tags:
+      - wallet
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
 components:
   schemas:
     AccountTypeEnum:
@@ -2059,6 +2229,7 @@ components:
       - disputed
       - completed
       - refunded
+      - settling
       type: string
       description: |-
         * `awaiting_payment` - Ожидает оплаты
@@ -2068,6 +2239,7 @@ components:
         * `disputed` - Спор
         * `completed` - Завершена
         * `refunded` - Возврат
+        * `settling` - Ожидаем подтверждение расчёта
     Dispute:
       type: object
       properties:

@@ -61,6 +61,14 @@ async function login(page, username) {
   await expect(
     page.getByRole("heading", { name: "Найдите своего блогера" }),
   ).toBeVisible();
+  if (username === "e2e_ad") {
+    await page.goto("/#/profile");
+    const balance = page.locator(".wallet-panel h2");
+    const initial = await balance.innerText();
+    await page.getByRole("button", { name: "Добавить 50 000 ₽" }).click();
+    await expect(balance).not.toHaveText(initial);
+    await page.goto("/#/");
+  }
 }
 test("catalog desktop and mobile, filters, empty state, detail", async ({
   page,
@@ -71,8 +79,11 @@ test("catalog desktop and mobile, filters, empty state, detail", async ({
   await expect(
     page.getByRole("heading", { name: "Найдите своего блогера" }),
   ).toBeVisible();
-  await expect(page.locator(".blogger-card")).toHaveCount(1);
+  await expect(
+    page.locator(".blogger-card").filter({ hasText: "e2e_blogger" }),
+  ).toHaveCount(1);
   await page.screenshot({ path: "../tmp/catalog-desktop.png", fullPage: true });
+  await page.getByLabel("Цена от", { exact: true }).fill("1");
   await page.getByLabel("Цена до", { exact: true }).fill("1");
   await page.getByRole("button", { name: "Показать блогеров" }).click();
   await expect(
@@ -82,7 +93,7 @@ test("catalog desktop and mobile, filters, empty state, detail", async ({
     .locator(".filter-title")
     .getByRole("button", { name: "Сбросить" })
     .click();
-  await page.locator(".card-name").click();
+  await page.getByRole("link", { name: "e2e_blogger", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "e2e_blogger", exact: true }),
   ).toBeVisible();
@@ -123,7 +134,7 @@ test("proposal → counter offer → reserve → revision → acceptance → mut
   const a = await ad.newPage(),
     b = await blog.newPage();
   await login(a, "e2e_ad");
-  await a.locator(".card-name").click();
+  await a.getByRole("link", { name: "e2e_blogger", exact: true }).click();
   await a
     .getByLabel("Идея и требования")
     .fill("Браузерный сценарий: интеграция нового приложения");
@@ -140,6 +151,7 @@ test("proposal → counter offer → reserve → revision → acceptance → mut
   await a.reload();
   await a.getByRole("button", { name: "Принять условия" }).click();
   await a.getByRole("button", { name: "Создать тестовый резерв" }).click();
+  await a.getByRole("button", { name: "Подтвердить резерв" }).click();
   await expect(a.locator(".deal-status")).toContainText("В работе");
   await b.reload();
   await b.getByLabel("Ссылка на публикацию").fill("https://t.me/e2e_blogger/1");
@@ -176,7 +188,7 @@ test("file brief → dispute → support message → administrator refund", asyn
     b = await blog.newPage(),
     m = await admin.newPage();
   await login(a, "e2e_ad");
-  await a.locator(".card-name").click();
+  await a.getByRole("link", { name: "e2e_blogger", exact: true }).click();
   await a.getByLabel("Файл ТЗ (необязательно)").setInputFiles({
     name: "brief.txt",
     mimeType: "text/plain",
@@ -192,6 +204,8 @@ test("file brief → dispute → support message → administrator refund", asyn
   await b.getByRole("button", { name: "Принять условия" }).click();
   await a.reload();
   await a.getByRole("button", { name: "Создать тестовый резерв" }).click();
+  await a.getByRole("button", { name: "Подтвердить резерв" }).click();
+  await expect(a.locator(".deal-status")).toContainText("В работе");
   await b.reload();
   await b
     .getByLabel("Ссылка на публикацию")

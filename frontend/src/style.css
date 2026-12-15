@@ -2541,6 +2541,15 @@ td:first-child {
   object-fit: cover;
   border-radius: inherit;
 }
+.wallet-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.wallet-panel h2 { margin: 8px 0; }
 .social-buttons {
   margin: 20px 0;
   padding-top: 16px;

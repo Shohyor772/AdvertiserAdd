@@ -154,8 +154,14 @@ EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'true').lower() == 'true'
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@localhost')
 PUBLIC_URL = os.getenv('PUBLIC_URL', 'http://127.0.0.1:8000').rstrip('/')
 PAYMENT_MODE = os.getenv('PAYMENT_MODE', 'disabled')
-if PAYMENT_MODE == 'test' and not DEBUG:
+if PAYMENT_MODE not in ('disabled', 'test', 'yookassa_test'):
+    raise ImproperlyConfigured('Unsupported payment mode')
+if PAYMENT_MODE != 'disabled' and not DEBUG:
     raise ImproperlyConfigured('Test payments are forbidden outside DEBUG')
+YOOKASSA_SHOP_ID = os.getenv('YOOKASSA_SHOP_ID', '')
+YOOKASSA_SECRET = os.getenv('YOOKASSA_SECRET', '')
+if PAYMENT_MODE == 'yookassa_test' and not (YOOKASSA_SHOP_ID and YOOKASSA_SECRET.startswith('test_')):
+    raise ImproperlyConfigured('Only sandbox credentials are accepted')
 COMMISSION_PERCENT = int(os.getenv('COMMISSION_PERCENT', '10'))
 if not 0 <= COMMISSION_PERCENT <= 100:
     raise ImproperlyConfigured('Invalid commission')
@@ -174,6 +180,7 @@ if EDUCATIONAL_MODE:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 LOCAL_MAINTENANCE = EDUCATIONAL_MODE and os.getenv('LOCAL_MAINTENANCE', 'true').lower() == 'true'
 CELERY_BEAT_SCHEDULE = {
+    'payments': {'task': 'catalog.tasks.sync_payments', 'schedule': 60.0},
     'auto-accept': {'task': 'catalog.tasks.auto_accept', 'schedule': 300.0},
     'match-and-check': {'task': 'catalog.tasks.refresh_catalog', 'schedule': 3600.0},
     'daily-backup': {'task': 'catalog.tasks.daily_backup', 'schedule': 86400.0},

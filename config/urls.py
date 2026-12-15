@@ -35,6 +35,8 @@ urlpatterns = [
     path('api/token/refresh/', TokenRefreshView.as_view()),
     path('api/logout/', api.logout),
     path('api/me/', api.me),
+    path('api/wallet/', api.wallet),
+    path('api/payments/notifications/', api.payment_notification),
     path('api/profile/', api.profile),
     path('api/options/', api.options),
     path('api/analytics/', api.analytics),

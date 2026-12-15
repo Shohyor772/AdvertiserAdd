@@ -12,7 +12,7 @@ _lock = threading.Lock()
 
 
 def run_cycle(now=None):
-    from .tasks import auto_accept, refresh_catalog
+    from .tasks import auto_accept, refresh_catalog, sync_payments
     from django.core.management import call_command
     now = now or timezone.now()
     auto_accept()
@@ -22,6 +22,7 @@ def run_cycle(now=None):
     if not marker.exists() or marker.read_text(encoding='utf-8').strip() != today:
         call_command('backup_database', verbosity=0)
         marker.write_text(today, encoding='utf-8')
+    sync_payments()
 
 
 def start():

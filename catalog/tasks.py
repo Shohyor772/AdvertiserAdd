@@ -89,6 +89,22 @@ def refresh_catalog():
 
 
 @shared_task
+def sync_payments():
+    from django.conf import settings
+    from .models import Payment
+    from .gateway import reconcile, ProviderUnavailable
+    if settings.PAYMENT_MODE != 'yookassa_test':
+        return
+    ids = Payment.objects.filter(gateway='yookassa', status__in=['pending','paying','refunding'],
+                                 provider_id__isnull=False).values_list('deal_id', flat=True)
+    for deal_id in list(ids):
+        try:
+            reconcile(deal_id)
+        except ProviderUnavailable:
+            continue
+
+
+@shared_task
 def daily_backup():
     from django.core.management import call_command
     call_command('backup_database')

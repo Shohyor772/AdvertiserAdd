@@ -362,7 +362,11 @@ function App() {
   else if (route === "/campaigns")
     content = user ? <Campaigns user={user} /> : <NeedLogin />;
   else if (route === "/profile")
-    content = user ? <Profile user={user} setUser={setUser} /> : <NeedLogin />;
+    content = user ? (
+      <Profile user={user} setUser={setUser} opts={opts} />
+    ) : (
+      <NeedLogin />
+    );
   else if (route === "/notifications")
     content = user ? (
       <Notifications
@@ -1723,6 +1727,58 @@ function ChatList() {
   );
 }
 
+function Checkout({ deal, busy, act, mode }) {
+  const [confirm, setConfirm] = useState(false);
+  if (mode === "yookassa_test")
+    return (
+      <>
+        {deal.payment_status === "canceled" && (
+          <p>Платёж отменён. Можно повторить.</p>
+        )}
+        <button
+          disabled={busy}
+          className="button primary full"
+          onClick={() => act(`deals/${deal.id}/pay/`)}
+        >
+          Перейти в тестовую ЮKassa
+        </button>
+      </>
+    );
+  if (mode !== "test") return <div className="info">Платежи отключены.</div>;
+  return confirm ? (
+    <div className="info">
+      <p>
+        Зарезервировать {money(deal.amount)} с учебного баланса до приёмки
+        работы или решения по спору?
+      </p>
+      <button
+        disabled={busy}
+        className="button primary full"
+        onClick={() => act(`deals/${deal.id}/pay/`)}
+      >
+        Подтвердить резерв
+      </button>
+      <button
+        disabled={busy}
+        className="button secondary full"
+        onClick={() => setConfirm(false)}
+      >
+        Отмена
+      </button>
+      <a href="#/profile">Проверить и пополнить баланс</a>
+    </div>
+  ) : (
+    <button
+      disabled={busy}
+      className="button primary full"
+      onClick={() => setConfirm(true)}
+    >
+      <Wallet size={17} />
+      Создать тестовый резерв
+    </button>
+  );
+}
+
 function Chat({ id, user, opts }) {
   const { data: p, error, loading, refresh } = useLoad(`proposals/${id}/`),
     [actionError, setActionError] = useState(""),
@@ -1736,7 +1792,11 @@ function Chat({ id, user, opts }) {
     setBusy(true);
     setActionError("");
     try {
-      await api(path, { method: "POST", body });
+      const result = await api(path, { method: "POST", body });
+      if (result?.confirmation_url) {
+        location.assign(result.confirmation_url);
+        return;
+      }
       await refresh();
     } catch (e) {
       setActionError(e.message);
@@ -1926,29 +1986,51 @@ function Chat({ id, user, opts }) {
                     <strong>{money(d.amount - d.commission)}</strong>
                   </span>
                 </div>
-                {(d.is_test || opts.payment_mode === "test") && (
+                {(d.is_test || opts.payment_mode !== "disabled") && (
                   <div className="test-label">
                     <AlertCircle size={16} />
                     Тестовый режим. Реальные деньги не списываются и не
                     переводятся.
                   </div>
                 )}
-                {d.status === "awaiting_payment" &&
-                  ad &&
-                  (opts.payment_mode === "test" ? (
-                    <button
-                      disabled={busy}
-                      className="button primary full"
-                      onClick={() => act(`deals/${d.id}/pay/`)}
-                    >
-                      <Wallet size={17} />
-                      Создать тестовый резерв
-                    </button>
-                  ) : (
+                {d.status === "awaiting_payment" && ad && (
+                  <Checkout
+                    deal={d}
+                    act={act}
+                    busy={busy}
+                    mode={opts.payment_mode}
+                  />
+                )}
+                {opts.payment_mode === "yookassa_test" &&
+                  (d.payment_status === "pending" ||
+                    d.status === "settling") && (
                     <div className="info">
-                      Учебные сделки отключены в настройках приложения.
+                      {d.payment_status.endsWith("_failed") ? (
+                        <>
+                          <p>ЮKassa отменила расчёт. Резерв сохранён.</p>
+                          {(ad || user.is_staff) && (
+                            <button
+                              className="button secondary"
+                              disabled={busy}
+                              onClick={() =>
+                                act(`deals/${d.id}/sync/`, { retry: true })
+                              }
+                            >
+                              Повторить расчёт
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          className="button secondary"
+                          disabled={busy}
+                          onClick={() => act(`deals/${d.id}/sync/`)}
+                        >
+                          Проверить статус в ЮKassa
+                        </button>
+                      )}
                     </div>
-                  ))}
+                  )}
                 {["in_progress", "revision"].includes(d.status) && blogger && (
                   <Form
                     button="Сдать работу"
@@ -2342,7 +2424,59 @@ function CampaignRespond({ id, responded, refresh }) {
     </>
   );
 }
-function Profile({ user, setUser }) {
+function TestBalance({ advertiser }) {
+  const { data, loading, refresh, error } = useLoad("wallet/");
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const key = useRef(null);
+  const deposit = async () => {
+    setBusy(true);
+    setProblem("");
+    try {
+      key.current ??= crypto.randomUUID();
+      await api("wallet/", { method: "POST", body: { key: key.current } });
+      key.current = null;
+      await refresh();
+    } catch (e) {
+      setProblem(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!data) return loading ? <Loading /> : <ErrorBox text={error} />;
+  return (
+    <div className="panel wallet-panel">
+      <div>
+        <span className="eyebrow">УЧЕБНЫЙ БАЛАНС</span>
+        <h2>{money(data.available)}</h2>
+        <p className="help">
+          {advertiser
+            ? "Начальный баланс 100 000 ₽. Реальные деньги не списываются."
+            : "Зачислено после приёмки за вычетом комиссии. Реального вывода нет."}
+        </p>
+      </div>
+      {advertiser && (
+        <>
+          <div>
+            В резерве <strong>{money(data.held)}</strong>
+            <br />
+            Возвращено <strong>{money(data.totals.refund)}</strong>
+          </div>
+          <button
+            className="button secondary"
+            disabled={busy}
+            onClick={deposit}
+          >
+            Добавить 50 000 ₽
+          </button>
+        </>
+      )}
+      <ErrorBox text={problem} />
+    </div>
+  );
+}
+
+function Profile({ user, setUser, opts }) {
   const { data, error, loading } = useLoad(
     user.user_type === "blogger" ? "profile/" : "me/",
   );
@@ -2353,6 +2487,9 @@ function Profile({ user, setUser }) {
         title="Профиль и настройки"
         description="Актуальная информация помогает находить подходящие проекты."
       />
+      {opts.payment_mode === "test" && user.user_type !== "admin" && (
+        <TestBalance advertiser={user.user_type === "advertiser"} />
+      )}
       <div className="settings-layout">
         <div className="panel">
           <h2>Данные аккаунта</h2>

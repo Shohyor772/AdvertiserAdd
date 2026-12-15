@@ -92,7 +92,11 @@ class ChatMessage(models.Model):
 
 
 class Deal(models.Model):
-    STATUSES = [('awaiting_payment', 'Ожидает оплаты'), ('in_progress', 'В работе'), ('submitted', 'На приёмке'), ('revision', 'Доработка'), ('disputed', 'Спор'), ('completed', 'Завершена'), ('refunded', 'Возврат')]
+    STATUSES = [
+        ('awaiting_payment', 'Ожидает оплаты'), ('in_progress', 'В работе'),
+        ('submitted', 'На приёмке'), ('revision', 'Доработка'), ('disputed', 'Спор'),
+        ('completed', 'Завершена'), ('refunded', 'Возврат'), ('settling', 'Ожидаем подтверждение расчёта'),
+    ]
     proposal = models.OneToOneField(Proposal, on_delete=models.PROTECT, related_name='deal')
     amount = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     commission = models.PositiveIntegerField(default=0)
@@ -110,8 +114,19 @@ class Payment(models.Model):
     key = models.UUIDField(unique=True, default=uuid.uuid4, editable=False)
     provider_id = models.CharField(max_length=100, blank=True, unique=True, null=True)
     status = models.CharField(max_length=24, default='pending')
-    confirmation_url = models.URLField(blank=True)
+    confirmation_url = models.URLField(blank=True, max_length=2048)
+    gateway = models.CharField(max_length=24, default='local')
+    gateway_deal = models.CharField(max_length=100, blank=True)
+    settlement_id = models.CharField(max_length=100, blank=True)
+    settlement_attempt = models.PositiveIntegerField(default=0)
     is_test = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class WalletCredit(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='credits')
+    key = models.UUIDField(unique=True)
+    amount = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
 
 

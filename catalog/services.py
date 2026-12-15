@@ -2,6 +2,8 @@
 from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Sum
+from users.models import User
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from .models import Deal, LedgerEntry, Notification, Dispute, Payment, ChatMessage
@@ -39,6 +41,21 @@ def agreement(proposal, user):
     return deal
 
 
+def wallet_summary(user):
+    advertiser = user.user_type == 'advertiser'
+    entries = LedgerEntry.objects.filter(deal__payment__gateway='local')
+    if advertiser:
+        entries = entries.filter(deal__proposal__advertiser=user)
+    else:
+        entries = entries.filter(deal__proposal__blogger__user=user, kind='payout')
+    totals = {row['kind']: row['total'] for row in entries.values('kind').annotate(total=Sum('amount'))}
+    credits = user.credits.aggregate(total=Sum('amount'))['total'] or 0
+    available = (100000 + credits - totals.get('hold', 0) + totals.get('refund', 0)
+                 if advertiser else totals.get('payout', 0))
+    held = entries.filter(kind='hold', deal__payment__status='held').aggregate(total=Sum('amount'))['total'] or 0
+    return {'available': available, 'held': held, 'credits': credits, 'totals': totals}
+
+
 @transaction.atomic
 def confirm_test_payment(deal_id, user):
     if settings.PAYMENT_MODE != 'test' or not settings.DEBUG:
@@ -48,7 +65,17 @@ def confirm_test_payment(deal_id, user):
         raise PermissionDenied()
     if deal.status != 'awaiting_payment':
         raise ValidationError('Сделка уже оплачена или закрыта.')
+    # Serialize spending across different deals of the same advertiser.
+    payer = User.objects.select_for_update().get(pk=user.pk)
+    if wallet_summary(payer)['available'] < deal.amount:
+        raise ValidationError('Недостаточно средств. Пополните учебный баланс в профиле.')
     payment, _ = Payment.objects.get_or_create(deal=deal, defaults={'is_test': True})
+    if not payment.is_test or payment.gateway != 'local' or payment.status != 'pending':
+        raise ValidationError('Платёж уже обрабатывается другим способом.')
+    return record_hold(deal, payment)
+
+
+def record_hold(deal, payment):
     payment.status = 'held'
     payment.save(update_fields=['status'])
     LedgerEntry.objects.create(deal=deal, kind='hold', amount=deal.amount)
@@ -61,9 +88,18 @@ def confirm_test_payment(deal_id, user):
 def settle_locked(deal, refund=False):
     if not hasattr(deal, 'payment') or deal.payment.status != 'held':
         raise ValidationError('Для сделки нет зарезервированных средств.')
-    # A production payout adapter must perform real transfer before marking paid.
     if not deal.payment.is_test:
         raise ValidationError('Эта версия поддерживает только учебные сделки.')
+    if deal.payment.gateway == 'yookassa':
+        deal.payment.status = 'refunding' if refund else 'paying'
+        deal.payment.save(update_fields=['status'])
+        deal.status = 'settling'
+        deal.save(update_fields=['status', 'updated_at'])
+        return
+    record_settlement(deal, refund)
+
+
+def record_settlement(deal, refund):
     kind = 'refund' if refund else 'payout'
     LedgerEntry.objects.create(deal=deal, kind=kind, amount=deal.amount if refund else deal.amount-deal.commission)
     if not refund:
