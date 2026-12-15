@@ -49,6 +49,8 @@ static/
 .env
 .env.local
 .env.*.local
+/.local/
+/db.sqlite3-*
 
 # ============================================
 # IDE и редакторы

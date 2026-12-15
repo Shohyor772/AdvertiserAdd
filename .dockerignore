@@ -2,6 +2,7 @@
 venv
 .venv
 .env
+.local
 db.sqlite3*
 backups
 media

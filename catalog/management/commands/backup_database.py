@@ -23,5 +23,9 @@ class Command(BaseCommand):
         else:
             target = folder / (name+'.dump')
             env = dict(os.environ, PGPASSWORD=db['PASSWORD'])
-            subprocess.run(['pg_dump', '-h', db['HOST'], '-p', str(db.get('PORT', 5432)), '-U', db['USER'], '-Fc', '-f', str(target), db['NAME']], env=env, check=True)
+            binary = Path(os.getenv('PG_BIN', ''))
+            partial = target.with_suffix('.partial')
+            subprocess.run([str(binary / 'pg_dump'), '-h', db['HOST'], '-p', str(db.get('PORT', 5432)), '-U', db['USER'], '-Fc', '-f', str(partial), db['NAME']], env=env, check=True)
+            subprocess.run([str(binary / 'pg_restore'), '--list', str(partial)], stdout=subprocess.DEVNULL, check=True)
+            partial.rename(target)
         self.stdout.write(str(target))
