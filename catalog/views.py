@@ -2,10 +2,12 @@
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseRedirect
 from django.views.decorators.http import require_GET
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.db import connection
 from django.http import JsonResponse
 
 @require_GET
+@ensure_csrf_cookie
 def app(request, **kwargs):
     index = Path(settings.BASE_DIR) / 'frontend' / 'dist' / 'index.html'
     if not index.exists():

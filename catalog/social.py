@@ -22,7 +22,45 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 from users.models import User
 from .models import SocialIdentity, BloggerProfile
-from .integrations import provider_json, youtube_statistics, ProviderUnavailable
+from .integrations import provider_json, youtube_statistics, ProviderUnavailable, social_enabled
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_protect
+from .tasks import check_fraud
+
+
+def import_stats(user, stats):
+    profile = BloggerProfile.objects.get(user=user)
+    BloggerProfile.objects.filter(pk=profile.pk).update(**stats, is_verified=False, fraud_status='unverified')
+    check_fraud(profile.pk)
+
+
+@extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@csrf_protect
+@transaction.atomic
+def demo_login(request):
+    if not settings.DEBUG or social_enabled() or request.user.is_authenticated:
+        raise PermissionDenied('Демонстрационный вход недоступен.')
+    provider = serializers.ChoiceField(choices=['google', 'youtube', 'telegram']).run_validation(
+        request.data.get('provider'))
+    # Simulate an identity provider owned by this browser, never trust caller-supplied IDs.
+    token = request.get_signed_cookie('demo_identity', default=None, salt='social-demo', max_age=2592000)
+    token = token or secrets.token_urlsafe(32)
+    subject = hashlib.sha256(token.encode()).hexdigest()
+    network = 'telegram' if provider == 'telegram' else 'google'
+    user = social_user('demo_' + network, subject, name='Демо · ' + network.title())
+    if provider != 'google':
+        youtube = provider == 'youtube'
+        import_stats(user, dict(platform='YouTube' if youtube else 'Telegram',
+                                subscribers=24500 if youtube else 12800, views=6100 if youtube else 3200,
+                                engagement_rate=4.8 if youtube else 6.1, female_percent=56,
+                                age_min=18, age_max=34, stats_updated_at=timezone.now()))
+    refresh = RefreshToken.for_user(user)
+    response = Response({'access': str(refresh.access_token), 'refresh': str(refresh)})
+    response.set_signed_cookie('demo_identity', token, salt='social-demo', httponly=True,
+                               secure=request.is_secure(), samesite='Strict', max_age=2592000)
+    return response
 
 
 def social_user(provider, subject, email='', name='', linking_user=None):
@@ -51,7 +89,7 @@ def social_user(provider, subject, email='', name='', linking_user=None):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def google_start(request):
-    if settings.EDUCATIONAL_MODE:
+    if not social_enabled():
         raise ProviderUnavailable('В учебной версии используется регистрация по email без внешних платформ.')
     client = os.getenv('GOOGLE_CLIENT_ID')
     if not client or not os.getenv('GOOGLE_CLIENT_SECRET'):
@@ -73,7 +111,7 @@ def google_start(request):
 
 @require_GET
 def google_callback(request):
-    if settings.EDUCATIONAL_MODE:
+    if not social_enabled():
         return HttpResponseRedirect('/#/login')
     attempt = request.session.pop('oauth_attempt', None)
     if not attempt or not secrets.compare_digest(attempt['state'], request.GET.get('state', '')) or time.time()-attempt['created'] > 600:
@@ -97,8 +135,9 @@ def google_callback(request):
         if attempt['provider'] == 'youtube':
             try:
                 stats = youtube_statistics(token)
-                BloggerProfile.objects.filter(user=user).update(**stats, is_verified=False, fraud_status='unverified')
-            except ProviderUnavailable:
+                import_stats(user, stats)
+                warning = not {'views', 'subscribers', 'engagement_rate', 'age_max'} <= stats.keys()
+            except (ProviderUnavailable, KeyError, ValueError, TypeError):
                 warning = True
         # JWTs never appear in URL/query logs. Exchange requires the login session.
         request.session['social_exchange'] = True
@@ -123,7 +162,7 @@ def exchange(request):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def telegram_start(request):
-    if settings.EDUCATIONAL_MODE:
+    if not social_enabled():
         raise ProviderUnavailable('В учебной версии Telegram не подключается.')
     if not os.getenv('TELEGRAM_BOT_TOKEN') or not os.getenv('TELEGRAM_BOT_NAME'):
         raise ProviderUnavailable('Вход через Telegram пока не настроен.')
@@ -137,7 +176,7 @@ def telegram_start(request):
 @permission_classes([AllowAny])
 @transaction.atomic
 def telegram_login(request):
-    if settings.EDUCATIONAL_MODE:
+    if not social_enabled():
         raise ProviderUnavailable('В учебной версии Telegram не подключается.')
     nonce = request.session.pop('telegram_nonce', None)
     if not nonce or not secrets.compare_digest(nonce, str(request.data.get('nonce', ''))):
@@ -150,14 +189,44 @@ def telegram_login(request):
         raise ValidationError('Некорректные данные Telegram.')
     try:
         age = time.time()-int(data['auth_date'])
-        if not 0 <= age <= 86400:
+        if not 0 <= age <= 300:
             raise ValueError()
         content = '\n'.join(f'{k}={v}' for k,v in sorted(data.items()) if k != 'hash')
         digest = hmac.new(hashlib.sha256(token.encode()).digest(), content.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(digest, str(data.get('hash',''))):
             raise ValueError()
-        user = social_user('telegram', str(int(data['id'])), name=str(data.get('first_name','')))
+        if request.user.is_authenticated and request.user.user_type != 'blogger':
+            raise PermissionDenied()
+        user = social_user('telegram', str(int(data['id'])), name=str(data.get('first_name','')),
+                           linking_user=request.user if request.user.is_authenticated else None)
     except (ValueError, KeyError, TypeError):
         raise PermissionDenied('Подпись Telegram недействительна.')
     refresh = RefreshToken.for_user(user)
     return Response({'access':str(refresh.access_token),'refresh':str(refresh)})
+
+
+@extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
+@api_view(['POST'])
+def telegram_channel(request):
+    token = os.getenv('TELEGRAM_BOT_TOKEN')
+    if not social_enabled() or not token:
+        raise ProviderUnavailable()
+    channel = serializers.RegexField(r'^@[a-zA-Z0-9_]{5,32}$').run_validation(request.data.get('channel'))
+    identities = request.user.social_identities.filter(provider='telegram')
+    if request.user.user_type != 'blogger' or not identities.exists():
+        raise PermissionDenied('Сначала подключите Telegram в профиле.')
+    def bot(method):
+        return provider_json('POST', f'https://api.telegram.org/bot{token}/{method}',
+                             json={'chat_id': channel}).get('result')
+    if (bot('getChat') or {}).get('type') != 'channel':
+        raise ValidationError('Укажите публичный канал.')
+    admins = {str(item['user']['id']) for item in bot('getChatAdministrators') or []}
+    if not identities.filter(subject__in=admins).exists():
+        raise PermissionDenied('Подключённый аккаунт должен быть администратором канала.')
+    count = bot('getChatMemberCount')
+    if type(count) is not int or count < 0:
+        raise ProviderUnavailable()
+    with transaction.atomic():
+        import_stats(request.user, dict(platform='Telegram', subscribers=count,
+                                       channel_url='https://t.me/'+channel[1:], stats_updated_at=timezone.now()))
+    return Response({'subscribers': count})

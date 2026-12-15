@@ -12,11 +12,18 @@ class ProviderUnavailable(APIException):
     default_detail = 'Внешний сервис временно недоступен. Данные сохранены, попробуйте позже.'
 
 
+def social_enabled():
+    return not settings.EDUCATIONAL_MODE or settings.SOCIAL_AUTH_ENABLED
+
+
 def provider_json(method, url, **kwargs):
-    if settings.EDUCATIONAL_MODE:
+    if settings.EDUCATIONAL_MODE and not (settings.SOCIAL_AUTH_ENABLED and url.startswith((
+            'https://oauth2.googleapis.com/', 'https://openidconnect.googleapis.com/',
+            'https://www.googleapis.com/', 'https://youtubeanalytics.googleapis.com/',
+            'https://api.telegram.org/'))):
         raise ProviderUnavailable('В учебной версии внешние подключения отключены.')
     try:
-        r = requests.request(method, url, timeout=15, **kwargs)
+        r = requests.request(method, url, timeout=15, allow_redirects=False, **kwargs)
         r.raise_for_status()
         data = r.json()
         if not isinstance(data, dict):
@@ -34,7 +41,9 @@ def youtube_statistics(token):
     if not items:
         raise ProviderUnavailable('Канал YouTube не найден. Заполните профиль вручную.')
     c = items[0]
-    result = {'platform': 'YouTube', 'subscribers': int(c['statistics'].get('subscriberCount', 0)), 'channel_url': 'https://www.youtube.com/channel/'+c['id'], 'stats_updated_at': timezone.now()}
+    result = {'platform': 'YouTube', 'channel_url': 'https://www.youtube.com/channel/'+c['id'], 'stats_updated_at': timezone.now()}
+    if 'subscriberCount' in c['statistics']:
+        result['subscribers'] = int(c['statistics']['subscriberCount'])
     end = timezone.localdate()-timedelta(days=2)
     try:
         report = provider_json('GET', 'https://youtubeanalytics.googleapis.com/v2/reports', headers=headers, params={'ids':'channel==MINE','startDate':str(end-timedelta(days=30)),'endDate':str(end),'metrics':'views,likes,comments,shares','dimensions':'video','maxResults':50,'sort':'-views'})
@@ -53,7 +62,7 @@ def youtube_statistics(token):
         if rows:
             result['female_percent'] = min(100, round(sum(float(r[2]) for r in rows if r[1] == 'female')))
             bands = [r[0].removeprefix('age').split('-') for r in rows if float(r[2]) > 0]
-            result['age_min'] = min(int(b[0].removesuffix('-')) for b in bands)
+            result['age_min'] = min(int(b[0].rstrip('+')) for b in bands)
             result['age_max'] = max(int(b[1]) if len(b) > 1 else 100 for b in bands)
     except (ProviderUnavailable, ValueError, IndexError):
         pass  # Partial channel statistics are still useful and must not be lost.

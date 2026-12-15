@@ -12,6 +12,41 @@ from .integrations import ProviderUnavailable, youtube_statistics
 
 @override_settings(DEBUG=True, EDUCATIONAL_MODE=False)
 class IntegrationTests(APITestCase):
+    @override_settings(EDUCATIONAL_MODE=True, SOCIAL_AUTH_ENABLED=False)
+    @patch('catalog.integrations.requests.request')
+    def test_demo_is_browser_scoped_and_imports_stats(self, network):
+        client = APIClient(enforce_csrf_checks=True)
+        url = '/api/auth/demo/'
+        self.assertEqual(client.post(url, {'provider':'google'}).status_code, 403)
+        client.get('/')
+        csrf = client.cookies['csrftoken'].value
+        for provider in ['google','youtube','youtube','telegram']:
+            response = client.post(url, {'provider':provider}, format='json', HTTP_X_CSRFTOKEN=csrf)
+            self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(BloggerProfile.objects.get(platform='YouTube').subscribers, 24500)
+        self.assertEqual(BloggerProfile.objects.filter(fraud_status='clear').count(), 2)
+        self.client.post(url, {'provider':'youtube','subject':SocialIdentity.objects.first().subject})
+        self.assertEqual(User.objects.count(), 3)
+        with override_settings(DEBUG=False):
+            self.assertEqual(self.client.post(url, {'provider':'telegram'}).status_code, 403)
+        network.assert_not_called()
+
+    @patch.dict(os.environ, {'TELEGRAM_BOT_TOKEN':'test-token'})
+    @patch('catalog.social.provider_json')
+    def test_telegram_import_requires_channel_admin(self, bot):
+        user = User.objects.create_user('owner')
+        profile = BloggerProfile.objects.create(user=user)
+        SocialIdentity.objects.create(user=user, provider='telegram', subject='123')
+        self.client.force_authenticate(user)
+        bot.side_effect = [{'result':v} for v in [
+            {'type':'channel'}, [], {'type':'channel'}, [{'user':{'id':123}}], 750]]
+        for code in [403, 200]:
+            result = self.client.post('/api/auth/telegram/channel/', {'channel':'@testchannel'})
+            self.assertEqual(result.status_code, code, result.content)
+        profile.refresh_from_db()
+        self.assertEqual(profile.subscribers, 750)
+
     def test_unconfigured_oauth_is_not_a_fake_login(self):
         with patch.dict(os.environ, {'GOOGLE_CLIENT_ID':'','GOOGLE_CLIENT_SECRET':''}):
             self.assertEqual(self.client.post('/api/auth/google/start/', {}).status_code, 503)

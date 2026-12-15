@@ -333,11 +333,11 @@ function App() {
         }}
       />
     );
-  else if (route.startsWith("/login") || route === "/register")
+  else if (route.startsWith("/login") || route.startsWith("/register"))
     content = (
       <Auth
         educational={opts.educational_mode !== false}
-        register={route === "/register"}
+        register={route.startsWith("/register")}
         onLogin={(u) => {
           setUser(u);
           go("/");
@@ -1230,6 +1230,27 @@ function SocialExchange({ onLogin }) {
 function SocialButtons({ onLogin, connect = false }) {
   const { data } = useLoad("options/");
   const [error, setError] = useState("");
+  const [provider, choose] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [linked, setLinked] = useState(false);
+  const demo = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const tokens = await api("auth/demo/", {
+        method: "POST",
+        body: { provider },
+      });
+      sessionStorage.setItem("access", tokens.access);
+      sessionStorage.setItem("refresh", tokens.refresh);
+      onLogin(await api("me/"));
+      go("/profile");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const target = useRef(null);
   const google = async (provider) => {
     try {
@@ -1254,6 +1275,7 @@ function SocialButtons({ onLogin, connect = false }) {
           sessionStorage.setItem("access", t.access);
           sessionStorage.setItem("refresh", t.refresh);
           onLogin(await api("me/"));
+          setLinked(true);
         } catch (e) {
           setError(e.message);
         }
@@ -1276,6 +1298,46 @@ function SocialButtons({ onLogin, connect = false }) {
     },
     [],
   );
+  if (data?.social_demo && !connect) {
+    return (
+      <div className="social-buttons">
+        <h3>Вход для блогеров</h3>
+        <p className="help">
+          Демонстрация без связи с соцсетями. Этот браузер запомнит учебный
+          аккаунт на 30 дней.
+        </p>
+        {Object.entries({
+          google: "Google",
+          youtube: "YouTube",
+          telegram: "Telegram",
+        }).map(([id, name]) => (
+          <button
+            key={id}
+            type="button"
+            className={"button " + (provider === id ? "primary" : "secondary")}
+            disabled={busy}
+            aria-pressed={provider === id}
+            onClick={() => choose(id)}
+          >
+            {name}
+          </button>
+        ))}
+        {provider && (
+          <div className="info">
+            <p>
+              {provider === "google"
+                ? "Войти в учебный аккаунт Google. YouTube использует этот же профиль."
+                : "Войти и загрузить в профиль пример статистики канала. Повторный импорт обновит учебные показатели."}
+            </p>
+            <button className="button primary" disabled={busy} onClick={demo}>
+              Продолжить в деморежиме
+            </button>
+          </div>
+        )}
+        <ErrorBox text={error} />
+      </div>
+    );
+  }
   if (!data?.social_providers?.google && !data?.social_providers?.telegram)
     return null;
   return (
@@ -1303,12 +1365,38 @@ function SocialButtons({ onLogin, connect = false }) {
           </button>
         </>
       )}
-      {data.social_providers.telegram && !connect && (
+      {data.social_providers.telegram && (
         <button type="button" className="button secondary" onClick={telegram}>
           Telegram
         </button>
       )}
       <div ref={target} />
+      {connect && data.social_providers.telegram && (
+        <>
+          {linked && <p className="info">Telegram подключён.</p>}
+          <Form
+            button="Загрузить число подписчиков"
+            onSubmit={async (fd) => {
+              await api("auth/telegram/channel/", {
+                method: "POST",
+                body: Object.fromEntries(fd),
+              });
+              location.reload();
+            }}
+          >
+            <Field
+              label="Публичный канал Telegram"
+              name="channel"
+              required
+              placeholder="@channel"
+            />
+            <p className="help">
+              Подключите Telegram и добавьте бота в канал. Проверим права
+              администратора. Просмотры и ER заполняются вручную.
+            </p>
+          </Form>
+        </>
+      )}
       <ErrorBox text={error} />
     </div>
   );
@@ -1341,8 +1429,8 @@ function BloggerDetail({ id, user, campaignId }) {
     user?.user_type === "advertiser" ? "campaigns/" : "options/",
   );
   const [sent, setSent] = useState(false);
-  const [selectedCampaign,setSelectedCampaign]=useState(campaignId||'');
-  useEffect(()=>setSelectedCampaign(campaignId||''),[id,campaignId]);
+  const [selectedCampaign, setSelectedCampaign] = useState(campaignId || "");
+  useEffect(() => setSelectedCampaign(campaignId || ""), [id, campaignId]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox text={error} />;
   return (
@@ -1502,7 +1590,7 @@ function BloggerDetail({ id, user, campaignId }) {
                 label="Кампания (необязательно)"
                 name="campaign"
                 value={selectedCampaign}
-                onChange={e=>setSelectedCampaign(e.target.value)}
+                onChange={(e) => setSelectedCampaign(e.target.value)}
               >
                 <option value="">Без кампании</option>
                 {rows(campaigns.data).map((c) => (
@@ -2289,7 +2377,9 @@ function Profile({ user, setUser }) {
               Email: {user.email}{" "}
               {user.email_verified ? "· подтверждён" : "· не подтверждён"}
             </p>
-            {!user.email_verified && <ResendEmail email={user.email} />}
+            {user.email && !user.email_verified && (
+              <ResendEmail email={user.email} />
+            )}
             <label className="checkbox">
               <input
                 name="notifications_enabled"
@@ -2317,6 +2407,12 @@ function Profile({ user, setUser }) {
         {user.user_type === "blogger" && (
           <div className="panel">
             <h2>Публичный профиль</h2>
+            {data?.stats_updated_at && (
+              <p className="help">
+                Импорт статистики ·{" "}
+                {new Date(data.stats_updated_at).toLocaleString("ru-RU")}
+              </p>
+            )}
             {sessionStorage.getItem("stats-warning") && (
               <div className="info">
                 Не удалось загрузить всю статистику YouTube. Аккаунт сохранён.
@@ -2585,7 +2681,7 @@ function QualityReport({ report }) {
 }
 
 function Moderation() {
-  const [selectedActions,setSelectedActions]=useState({});
+  const [selectedActions, setSelectedActions] = useState({});
   const [page, setPage] = useState(1),
     [search, setSearch] = useState(""),
     [q, setQ] = useState(""),
@@ -2658,7 +2754,16 @@ function Moderation() {
       ) : (
         <div className="moderation-grid">
           {rows(data).map((u) => (
-            <ModerationCard key={u.id} user={u} busy={busy} act={act} op={selectedActions[u.id]||(u.blogger?'check':'block')} setOp={op=>setSelectedActions(values=>({...values,[u.id]:op}))}/>
+            <ModerationCard
+              key={u.id}
+              user={u}
+              busy={busy}
+              act={act}
+              op={selectedActions[u.id] || (u.blogger ? "check" : "block")}
+              setOp={(op) =>
+                setSelectedActions((values) => ({ ...values, [u.id]: op }))
+              }
+            />
           ))}
         </div>
       )}

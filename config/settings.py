@@ -15,6 +15,7 @@ load_dotenv(BASE_DIR / '.env')
 # SECURITY WARNING: keep the secret key used in production secret!
 DEBUG = os.getenv('DEBUG', 'true').lower() == 'true'
 EDUCATIONAL_MODE = os.getenv('EDUCATIONAL_MODE', 'true' if DEBUG else 'false').lower() == 'true'
+SOCIAL_AUTH_ENABLED = os.getenv('SOCIAL_AUTH_ENABLED', 'false').lower() == 'true'
 SECRET_KEY = os.getenv('SECRET_KEY', 'local-development-only-change-before-deployment-0123456789')
 if not DEBUG and SECRET_KEY.startswith('local-development'):
     raise ImproperlyConfigured('Set SECRET_KEY for production')

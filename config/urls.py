@@ -22,6 +22,8 @@ urlpatterns = [
     path('health/', views.health),
     path('admin/', admin.site.urls),
     path('api/register/', api.register),
+    path('api/auth/demo/', social.demo_login),
+    path('api/auth/telegram/channel/', social.telegram_channel),
     path('api/auth/google/start/', social.google_start),
     path('api/auth/exchange/', social.exchange),
     path('api/auth/telegram/start/', social.telegram_start),

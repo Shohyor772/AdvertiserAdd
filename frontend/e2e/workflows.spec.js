@@ -1,5 +1,20 @@
 import { test, expect } from "@playwright/test";
 
+test("demo YouTube sign-in imports statistics without leaving localhost", async ({
+  page,
+}) => {
+  const external = [];
+  page.on("request", (r) => {
+    if (!r.url().startsWith("http://127.0.0.1:8002")) external.push(r.url());
+  });
+  await page.goto("/#/register");
+  await page.getByRole("button", { name: "YouTube", exact: true }).click();
+  await page.getByRole("button", { name: "Продолжить в деморежиме" }).click();
+  await expect(page.getByText(/Импорт статистики/)).toBeVisible();
+  await expect(page.locator('input[name="subscribers"]')).toHaveValue("24500");
+  expect(external).toEqual([]);
+});
+
 test("educational registration confirms locally without external requests", async ({
   page,
 }) => {
@@ -266,11 +281,9 @@ test("campaign → persisted response → linked proposal; moderator blocks and 
   await m.getByRole("link", { name: "Модерация", exact: true }).click();
   await m.getByLabel("Поиск пользователя").fill("e2e_blogger");
   await m.getByRole("button", { name: "Найти пользователя" }).click();
-  const member = m
-    .locator(".moderation-card")
-    .filter({
-      has: m.getByRole("heading", { name: "e2e_blogger", exact: true }),
-    });
+  const member = m.locator(".moderation-card").filter({
+    has: m.getByRole("heading", { name: "e2e_blogger", exact: true }),
+  });
   await member.getByLabel("Действие для e2e_blogger").selectOption("verify");
   await member.getByRole("button", { name: "Применить" }).click();
   await expect(

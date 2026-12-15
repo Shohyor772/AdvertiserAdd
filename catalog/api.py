@@ -129,13 +129,15 @@ def logout(request):
 @permission_classes([AllowAny])
 def options(request):
     import os
+    from .integrations import social_enabled
     return Response({
         'categories': list(BloggerProfile.objects.filter(user__is_active=True).order_by('category').values_list('category', flat=True).distinct()),
         'cities': list(BloggerProfile.objects.filter(user__is_active=True).exclude(city='').order_by('city').values_list('city', flat=True).distinct()),
         'platforms': ['Telegram', 'YouTube', 'TikTok'],
         'payment_mode': settings.PAYMENT_MODE, 'commission_percent': settings.COMMISSION_PERCENT,
         'educational_mode': settings.EDUCATIONAL_MODE,
-        'social_providers': {'google':not settings.EDUCATIONAL_MODE and bool(os.getenv('GOOGLE_CLIENT_ID') and os.getenv('GOOGLE_CLIENT_SECRET')), 'telegram':not settings.EDUCATIONAL_MODE and bool(os.getenv('TELEGRAM_BOT_NAME') and os.getenv('TELEGRAM_BOT_TOKEN'))},
+        'social_demo': settings.DEBUG and not social_enabled(),
+        'social_providers': {'google':social_enabled() and bool(os.getenv('GOOGLE_CLIENT_ID') and os.getenv('GOOGLE_CLIENT_SECRET')), 'telegram':social_enabled() and bool(os.getenv('TELEGRAM_BOT_NAME') and os.getenv('TELEGRAM_BOT_TOKEN'))},
     })
 
 
