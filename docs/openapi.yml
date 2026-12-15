@@ -1915,14 +1915,12 @@ components:
           maxLength: 50
         subscribers:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         price:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         category:
           type: string
           maxLength: 100
@@ -1943,9 +1941,8 @@ components:
             maxLength: 0
         views:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         engagement_rate:
           type: number
           format: double
@@ -2039,9 +2036,8 @@ components:
           maxLength: 120
         budget:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         starts_at:
           type: string
           format: date
@@ -2050,9 +2046,8 @@ components:
           format: date
         min_subscribers:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         female_percent:
           type: integer
           maximum: 100
@@ -2109,9 +2104,8 @@ components:
           maxLength: 120
         budget:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         starts_at:
           type: string
           format: date
@@ -2120,9 +2114,8 @@ components:
           format: date
         min_subscribers:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         female_percent:
           type: integer
           maximum: 100
@@ -2735,14 +2728,12 @@ components:
           maxLength: 50
         subscribers:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         price:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         category:
           type: string
           minLength: 1
@@ -2761,9 +2752,8 @@ components:
             maxLength: 0
         views:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         engagement_rate:
           type: number
           format: double
@@ -2832,14 +2822,12 @@ components:
           maxLength: 50
         subscribers:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         price:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         category:
           type: string
           maxLength: 100
@@ -2860,9 +2848,8 @@ components:
             maxLength: 0
         views:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         engagement_rate:
           type: number
           format: double
@@ -2949,9 +2936,8 @@ components:
           readOnly: true
         price:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           title: Предложенная цена
         message:
           type: string
@@ -2998,9 +2984,8 @@ components:
           type: integer
         price:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           title: Предложенная цена
         message:
           type: string

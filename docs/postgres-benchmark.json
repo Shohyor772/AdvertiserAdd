@@ -1,0 +1,10 @@
+{
+  "kind": "PostgreSQL, Django test client, sequential filtered requests, no Redis, 3 warmups",
+  "profiles": 50000,
+  "matches": 16400,
+  "requests": 30,
+  "mean_ms": 326.86,
+  "p95_ms": 488.13,
+  "max_ms": 591.0,
+  "concurrent_users_tested": false
+}

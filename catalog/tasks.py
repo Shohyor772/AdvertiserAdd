@@ -10,16 +10,19 @@ RELATED_CATEGORIES = {'Фитнес': ['Спорт', 'ЗОЖ', 'Здоровье
 
 @shared_task
 def match_campaign(campaign_id):
+    from .search import FoldText
     with transaction.atomic():
         c = Campaign.objects.select_for_update().get(pk=campaign_id)
         if c.ends_at < timezone.localdate():
             return []
         candidates = BloggerProfile.objects.filter(user__is_active=True, price__lte=c.budget, subscribers__gte=c.min_subscribers, female_percent__gte=c.female_percent, age_min__gte=c.age_min, age_max__lte=c.age_max)
         if c.city:
-            candidates = candidates.filter(city__iexact=c.city)
-        matched = candidates.filter(category__iexact=c.category)
+            candidates = candidates.alias(city_lower=FoldText('city')).filter(city_lower=c.city.lower())
+        candidates = candidates.alias(category_lower=FoldText('category'))
+        matched = candidates.filter(category_lower=c.category.lower())
         if not matched.exists():
-            matched = candidates.filter(category__in=RELATED_CATEGORIES.get(c.category, []))
+            related = RELATED_CATEGORIES.get(c.category.capitalize(), [])
+            matched = candidates.filter(category_lower__in=[s.lower() for s in related])
         existing = set(c.matched_bloggers.values_list('id', flat=True))
         new = []
         for b in matched:

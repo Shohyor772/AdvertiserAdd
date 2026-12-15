@@ -1,6 +1,25 @@
-from django.db.models import Avg, Count, Q, F
+from django.db.models import Avg, Count, Q, F, Func, Value, CharField
+from django.db.models.functions import Lower
 from rest_framework import serializers
 from .models import BloggerProfile
+
+
+class FoldText(Func):
+    """Keep Cyrillic search independent of the OS locale and database template."""
+    function = 'catalog_lower'
+    output_field = CharField()
+
+    def as_postgresql(self, compiler, connection, **extra_context):
+        letters = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'
+        translated = Func(self.source_expressions[0], Value(letters), Value(letters.lower()),
+                          function='translate', output_field=CharField())
+        return compiler.compile(Lower(translated))
+
+
+def register_sqlite_lower(sender, connection, **kwargs):
+    if connection.vendor == 'sqlite':
+        connection.connection.create_function('catalog_lower', 1, lambda text: (text or '').lower(),
+                                              deterministic=True)
 
 
 def register_cache_invalidation():
@@ -48,10 +67,13 @@ def search_bloggers(params):
     d = s.validated_data
     qs = BloggerProfile.objects.filter(user__is_active=True).select_related('user').annotate(rating_value=Avg('user__received_reviews__rating'), reviews_count=Count('user__received_reviews', distinct=True))
     if d.get('q'):
-        qs = qs.filter(Q(user__username__icontains=d['q']) | Q(user__first_name__icontains=d['q']))
+        term = d['q'].lower()
+        qs = qs.alias(login_lower=FoldText('user__username'), name_lower=FoldText('user__first_name'))
+        qs = qs.filter(Q(login_lower__contains=term) | Q(name_lower__contains=term))
     for f in ['platform', 'category', 'city']:
         if d.get(f):
-            qs = qs.filter(**{f+'__iexact': d[f]})
+            alias = f + '_lower'
+            qs = qs.alias(**{alias:FoldText(f)}).filter(**{alias:d[f].lower()})
     for f in ['price', 'subscribers']:
         for bound, lookup in [('min', 'gte'), ('max', 'lte')]:
             if f+'_'+bound in d:
