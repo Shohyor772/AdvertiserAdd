@@ -89,6 +89,19 @@ class WorkflowTests(APITestCase):
         self.ad.refresh_from_db()
         self.assertFalse(self.ad.is_active)
 
+    @override_settings(REDIS_URL='test', CACHES={'default':{
+        'BACKEND':'django.core.cache.backends.locmem.LocMemCache', 'LOCATION':'catalog-test'}})
+    def test_public_cache_respects_filters_and_moderation(self):
+        path = '/api/bloggers/?q=blogger'
+        self.assertEqual(self.client.get(path).data['count'], 1)
+        with self.assertNumQueries(0):
+            self.assertEqual(self.client.get(path).data['count'], 1)
+        self.assertEqual(self.client.get(path+'&price_max=1').data['count'], 0)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.b.is_active = False
+            self.b.save()
+        self.assertEqual(self.client.get(path).data['count'], 0)
+
     def test_catalog_filters_and_empty_results(self):
         r = self.client.get('/api/bloggers/', {'city': 'Москва', 'female_percent': 80, 'price_max': 10000, 'age_min': 16, 'age_max': 25, 'platform': 'Telegram'})
         self.assertEqual(r.status_code, 200, r.data)

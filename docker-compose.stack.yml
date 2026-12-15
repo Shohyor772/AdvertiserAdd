@@ -1,0 +1,21 @@
+# Isolated Docker database, separate from the Windows portable cluster.
+x-runtime: &runtime
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  PG_BIN: ""
+  REDIS_URL: redis://redis:6379/0
+  USE_REDIS: "true"
+  USE_CELERY: "true"
+  LOCAL_MAINTENANCE: "false"
+services:
+  web:
+    environment: *runtime
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  worker:
+    environment: *runtime
+  beat:
+    environment: *runtime

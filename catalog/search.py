@@ -3,6 +3,23 @@ from rest_framework import serializers
 from .models import BloggerProfile
 
 
+def register_cache_invalidation():
+    from django.conf import settings
+    from django.core.cache import cache
+    from django.db import transaction
+    from django.db.models.signals import post_save, post_delete
+    from users.models import User
+    from .models import Review
+
+    def invalidate(**kwargs):
+        if settings.REDIS_URL:
+            transaction.on_commit(lambda: cache.delete('catalog-version'))
+
+    for model in [User, BloggerProfile, Review]:
+        for signal in [post_save, post_delete]:
+            signal.connect(invalidate, sender=model, weak=False, dispatch_uid='catalog-refresh')
+
+
 class SearchParams(serializers.Serializer):
     q = serializers.CharField(required=False, allow_blank=True, max_length=120)
     platform = serializers.CharField(required=False, allow_blank=True, max_length=50)

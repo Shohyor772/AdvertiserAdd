@@ -166,19 +166,23 @@ COMMISSION_PERCENT = int(os.getenv('COMMISSION_PERCENT', '10'))
 if not 0 <= COMMISSION_PERCENT <= 100:
     raise ImproperlyConfigured('Invalid commission')
 REDIS_URL = os.getenv('REDIS_URL', '')
+if EDUCATIONAL_MODE and os.getenv('USE_REDIS') != 'true':
+    REDIS_URL = ''
 if REDIS_URL:
-    CACHES = {'default': {'BACKEND': 'django_redis.cache.RedisCache', 'LOCATION': REDIS_URL}}
+    CACHES = {'default': {'BACKEND': 'django_redis.cache.RedisCache', 'LOCATION': REDIS_URL,
+                          'KEY_PREFIX': 'advertiser', 'OPTIONS': {
+                              'SOCKET_CONNECT_TIMEOUT': 1, 'SOCKET_TIMEOUT': 1,
+                              'SERIALIZER': 'django_redis.serializers.json.JSONSerializer'}}}
     SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
-CELERY_BROKER_URL = REDIS_URL or 'memory://'
-CELERY_TASK_ALWAYS_EAGER = not bool(REDIS_URL)
+USE_CELERY = bool(REDIS_URL) and (not EDUCATIONAL_MODE or os.getenv('USE_CELERY') == 'true')
+CELERY_BROKER_URL = REDIS_URL if USE_CELERY else 'memory://'
+CELERY_TASK_ALWAYS_EAGER = not USE_CELERY
 if EDUCATIONAL_MODE:
-    # The educational app must remain self-contained, even with old provider settings.
-    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
-    SESSION_ENGINE = 'django.contrib.sessions.backends.db'
-    CELERY_TASK_ALWAYS_EAGER = True
-    CELERY_BROKER_URL = 'memory://'
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-LOCAL_MAINTENANCE = EDUCATIONAL_MODE and os.getenv('LOCAL_MAINTENANCE', 'true').lower() == 'true'
+LOCAL_MAINTENANCE = EDUCATIONAL_MODE and not USE_CELERY and os.getenv('LOCAL_MAINTENANCE', 'true').lower() == 'true'
+if os.getenv('LOCAL_HTTPS') == 'true':
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 CELERY_BEAT_SCHEDULE = {
     'payments': {'task': 'catalog.tasks.sync_payments', 'schedule': 60.0},
     'auto-accept': {'task': 'catalog.tasks.auto_accept', 'schedule': 300.0},

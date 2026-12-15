@@ -7,6 +7,8 @@ class CatalogConfig(AppConfig):
         import os
         import sys
         from django.conf import settings
-        if settings.LOCAL_MAINTENANCE and 'runserver' in sys.argv and ('--noreload' in sys.argv or os.getenv('RUN_MAIN') == 'true'):
+        from .search import register_cache_invalidation
+        register_cache_invalidation()
+        if settings.LOCAL_MAINTENANCE and set(sys.argv) & {'runserver', 'runhttps'} and ('--noreload' in sys.argv or os.getenv('RUN_MAIN') == 'true'):
             from .maintenance import start
             start()

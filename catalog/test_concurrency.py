@@ -45,3 +45,16 @@ class ConcurrencyTests(TransactionTestCase):
         Deal.objects.filter(pk=self.deal.pk).update(status='submitted',submitted_at=timezone.now(),publication_url='https://t.me/test/1')
         self.twice(lambda:complete(self.deal.pk,self.ad))
         self.assertEqual(LedgerEntry.objects.filter(deal=self.deal,kind='payout').count(),1)
+
+    def test_two_deals_cannot_spend_same_balance(self):
+        from queue import SimpleQueue
+        from .services import wallet_summary
+        Deal.objects.filter(pk=self.deal.pk).update(amount=80000)
+        proposal = Proposal.objects.create(advertiser=self.ad, blogger=self.deal.proposal.blogger,
+                                           price=80000, status='agreed')
+        other = Deal.objects.create(proposal=proposal, amount=80000, commission=8000)
+        ids = SimpleQueue()
+        ids.put(self.deal.pk)
+        ids.put(other.pk)
+        self.twice(lambda: confirm_test_payment(ids.get(), self.ad))
+        self.assertEqual(wallet_summary(self.ad)['available'], 20000)

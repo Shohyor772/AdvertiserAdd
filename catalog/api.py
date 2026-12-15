@@ -177,6 +177,20 @@ def options(request):
 class BloggerViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = BloggerSerializer
     permission_classes = [AllowAny]
+    def list(self, request, *args, **kwargs):
+        if not settings.REDIS_URL:
+            return super().list(request, *args, **kwargs)
+        from django.core.cache import cache
+        from hashlib import sha256
+        from uuid import uuid4
+        version = cache.get_or_set('catalog-version', lambda: uuid4().hex, timeout=3600)
+        key = 'catalog:' + version + ':' + sha256(request.build_absolute_uri().encode()).hexdigest()
+        result = cache.get(key)
+        if result is None:
+            result = super().list(request, *args, **kwargs).data
+            cache.set(key, result, timeout=30)
+        return Response(result)
+
     def get_queryset(self):
         return search_bloggers(self.request.query_params if self.action == 'list' else {})
     def retrieve(self, request, *args, **kwargs):
