@@ -10,7 +10,7 @@ note over A,DB
   Предусловия: вход выполнен; условия согласованы;
   сделка в awaiting_payment; DEBUG=true, PAYMENT_MODE=test.
 end note
-A -> UI : Нажать «Создать тестовый резерв»
+A -> UI : Нажать «Создать тестовый резерв», затем «Подтвердить резерв»
 UI -> API : POST /api/deals/{id}/pay/ + JWT
 API -> API : Аутентификация и доступ к сделке
 API -> S : confirm_test_payment(deal_id, user)
@@ -18,6 +18,9 @@ group Транзакция
   S -> DB : Загрузить сделку\nБлокировка строки при PostgreSQL
   DB --> S : Сделка и участники
   S -> S : Проверить тестовый режим,\nрекламодателя и awaiting_payment
+  S -> DB : Заблокировать строку плательщика и запросить операции
+  DB --> S : Данные для расчёта остатка
+  S -> S : Проверить, что доступно не меньше суммы сделки
   S -> DB : Payment.status = held\nLedgerEntry.kind = hold\nDeal.status = in_progress
   S -> DB : Сохранить уведомление блогеру
 end

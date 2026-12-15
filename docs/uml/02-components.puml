@@ -12,26 +12,28 @@ node "Процесс Django / Python" {
   component "Локальный планировщик\ncatalog/maintenance.py" as Scheduler
   component "Фоновые проверки\ncatalog/tasks.py" as Tasks
 }
-database "SQLite\ndb.sqlite3" as DB
+database "PostgreSQL" as DB
+component "Redis\nКеш каталога и сессий" as Cache
 artifact "Приватные вложения\nmedia/" as Files
 artifact "Резервные копии\nbackups/" as Backup
 U -- UI : взаимодействует
 UI ..> API : HTTP / JSON; JWT для защищённых запросов
 API ..> S : согласование, расчёты, завершение
 API ..> ORM : чтение и сохранение данных
+API ..> Cache : повторные запросы каталога и сессии
 S ..> ORM : изменение данных
 ORM ..> DB : SQL
 API ..> Files : скачивание после проверки прав
 Scheduler ..> Tasks : периодический запуск
 Tasks ..> S : автоприёмка
 Tasks ..> ORM : подбор и проверки
-Scheduler ..> Backup : создание суточной копии SQLite
+Scheduler ..> Backup : суточная копия PostgreSQL через pg_dump
 note bottom of Scheduler
   Запускается вместе с runserver.
-  Отдельный Redis / Celery Worker не требуется.
+  В локальном режиме отдельный Celery Worker не требуется.
 end note
 note bottom of DB
-  PostgreSQL — отдельный вариант конфигурации.
+  Здесь хранятся сделки и журнал операций.
   Банк и внешние API не входят в учебный сценарий.
 end note
 @enduml
