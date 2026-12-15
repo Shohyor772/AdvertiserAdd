@@ -53,8 +53,19 @@ class RegisterSerializer(serializers.ModelSerializer):
             validate_password(attrs['password'], User(username=attrs['username'], email=attrs['email']))
         except DjangoValidationError as exc:
             raise serializers.ValidationError({'password': exc.messages})
-        if attrs.get('account_type') == 'company':
-            validate_inn(attrs.get('inn', ''))
+        if attrs['user_type'] == 'blogger':
+            attrs.pop('inn', None)
+            attrs.pop('account_type', None)
+            return attrs
+        company = attrs.get('account_type') == 'company'
+        length = 10 if company else 12
+        if len(attrs.get('inn', '')) != length:
+            raise serializers.ValidationError({'inn': f'Для выбранного типа аккаунта нужен ИНН из {length} цифр.'})
+        try:
+            validate_inn(attrs['inn'])
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({'inn':exc.detail}) from exc
+        if company:
             import os
             if not settings.EDUCATIONAL_MODE and os.getenv('DADATA_API_TOKEN'):
                 from .integrations import check_inn_registry

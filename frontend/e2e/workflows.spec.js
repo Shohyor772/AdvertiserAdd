@@ -25,6 +25,7 @@ test("educational registration confirms locally without external requests", asyn
   await page.goto("/#/register");
   const username = "edu_registered_" + Date.now();
   await page.getByLabel("Имя пользователя", { exact: true }).fill(username);
+  await page.getByLabel("ИНН (12 цифр)").fill("000000000184");
   await page
     .getByLabel("Email", { exact: true })
     .fill(username + "@example.test");

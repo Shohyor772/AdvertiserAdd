@@ -51,7 +51,7 @@ class WorkflowTests(APITestCase):
         return d
 
     def test_registration_email_confirmation_and_jwt(self):
-        r = self.client.post('/api/register/', {'username': 'newperson', 'email': 'new@example.com', 'password': 'Password-54321-strong', 'user_type': 'advertiser'})
+        r = self.client.post('/api/register/', {'username': 'newperson', 'email': 'new@example.com', 'password': 'Password-54321-strong', 'user_type': 'advertiser', 'inn':'000000000184'})
         self.assertEqual(r.status_code, 201, r.data)
         u = User.objects.get(username='newperson')
         self.assertFalse(u.is_active)
@@ -70,6 +70,15 @@ class WorkflowTests(APITestCase):
         data.update(user_type='advertiser', account_type='company', inn='1234567890')
         self.assertEqual(self.client.post('/api/register/', data).status_code, 400)
         self.assertFalse(User.objects.filter(username='newperson').exists())
+
+    def test_inn_matches_role_and_type(self):
+        data = dict(username='inn_test', email='inn@example.test', password='Strong-pass-8037', user_type='advertiser')
+        for value in ['', '000000000185', '7707083893']:
+            r = self.client.post('/api/register/', dict(data, inn=value))
+            self.assertEqual(r.status_code, 400)
+            self.assertIn('inn', r.data)
+        r = self.client.post('/api/register/', dict(data, user_type='blogger'))
+        self.assertEqual(r.status_code, 201)
 
     def test_blocked_account_is_not_reactivated_by_old_email(self):
         from django.core import signing

@@ -521,7 +521,11 @@ function App() {
             <span className="live-dot" />{" "}
             <span className="header-caption">
               {opts.educational_mode
-                ? "Учебная версия · без внешних сервисов"
+                ? opts.payment_mode === "yookassa_test" ||
+                  opts.social_providers?.google ||
+                  opts.social_providers?.telegram
+                  ? "Учебная версия · интеграции включены"
+                  : "Учебная версия · без внешних сервисов"
                 : "Ваши идеи. Их аудитория."}
             </span>
             {user ? (
@@ -1082,6 +1086,9 @@ function NeedLogin() {
 }
 function Auth({ register, onLogin, educational }) {
   const [confirmation, setConfirmation] = useState(null);
+  const [role, setRole] = useState("advertiser");
+  const [account, setAccount] = useState("person");
+  const innLength = account === "company" ? 10 : 12;
   if (confirmation)
     return (
       <div className="panel narrow">
@@ -1160,24 +1167,42 @@ function Auth({ register, onLogin, educational }) {
                 autoComplete="email"
                 required
               />
-              <Select label="Ваша роль" name="user_type">
+              <Select
+                label="Ваша роль"
+                name="user_type"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              >
                 <option value="advertiser">Рекламодатель</option>
                 <option value="blogger">Блогер</option>
               </Select>
-              <Select label="Тип аккаунта" name="account_type">
-                <option value="person">Физическое лицо</option>
-                <option value="company">Юридическое лицо</option>
-              </Select>
-              <Field
-                label="ИНН (для юридического лица)"
-                name="inn"
-                inputMode="numeric"
-                maxLength="12"
-              />
-              <p className="help">
-                Проверяется формат и контрольная сумма ИНН. Учебная версия не
-                обращается к внешнему реестру.
-              </p>
+              {role === "advertiser" && (
+                <>
+                  <Select
+                    label="Тип аккаунта"
+                    name="account_type"
+                    value={account}
+                    onChange={(e) => setAccount(e.target.value)}
+                  >
+                    <option value="person">Физическое лицо</option>
+                    <option value="company">Юридическое лицо</option>
+                  </Select>
+                  <Field
+                    key={account}
+                    label={`ИНН (${innLength} цифр)`}
+                    name="inn"
+                    inputMode="numeric"
+                    minLength={innLength}
+                    maxLength={innLength}
+                    required
+                  />
+                  <p className="help">
+                    Проверяем формат и контрольную сумму ИНН.
+                    {educational &&
+                      ` Для демонстрации используйте ${account === "company" ? "0000000018" : "000000000184"}. Запросов в реестр нет.`}
+                  </p>
+                </>
+              )}
             </>
           )}
           <Field
