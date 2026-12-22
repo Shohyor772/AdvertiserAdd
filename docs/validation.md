@@ -49,10 +49,24 @@ venv\Scripts\python.exe manage.py check
 venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 venv\Scripts\python.exe manage.py test --noinput
 npm.cmd --prefix frontend test
+New-Item -ItemType Directory -Path tmp -Force | Out-Null
 venv\Scripts\python.exe manage.py spectacular --validate --fail-on-warn --file tmp/closeout-schema.yml
 ```
 
-Для UI-проверок выполните действия из [README](../README.md). Для демонстрации требования вживую используйте [сценарии защиты](defense.html). Проверка с внешними ключами OAuth и ЮKassa не входила в этот прогон. Адаптеры проверялись на имитациях ответов. [Ограничения и параметры стенда](educational-scope.md).
+Чтобы запустить отдельно 18 юнит-тестов, откройте `unit-tests.cmd` в корне проекта.
+
+Скрипт подготовки создаёт отдельную базу `tmp/e2e.sqlite3`, а Playwright запускает тестовый сервер на порту 8002. После установки проекта по [инструкции](../README.md#установка-на-windows) выполните из корня проекта:
+
+```powershell
+npm.cmd --prefix frontend run build
+venv\Scripts\python.exe scripts/prepare_e2e.py
+venv\Scripts\python.exe manage.py collectstatic --noinput
+Set-Location frontend
+npx.cmd playwright install chromium
+npx.cmd playwright test
+```
+
+Для демонстрации требований вживую используйте [сценарий защиты](defense.html). Проверка с внешними ключами OAuth и ЮKassa не входила в этот прогон. Адаптеры проверялись на имитациях ответов. [Ограничения и параметры стенда](educational-scope.md).
 
 ## Исходный протокол от 15.12.2026
 
