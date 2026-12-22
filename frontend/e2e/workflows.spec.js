@@ -108,7 +108,7 @@ test("catalog desktop and mobile, filters, empty state, detail", async ({
   const restrictions = page.locator(".profile-restrictions");
   await expect(restrictions).toContainText("Не рекламирует");
   await expect(restrictions).toContainText("казино, алкоголь");
-  await expect(restrictions).toHaveCSS("font-size", "15px");
+  await expect(restrictions).toHaveCSS("font-size", "17px");
   expect(
     await restrictions.evaluate((element) => {
       const stats = element.parentElement.querySelector(".stats-grid");
@@ -130,6 +130,11 @@ test("catalog desktop and mobile, filters, empty state, detail", async ({
     page.getByRole("heading", { name: "Найдите своего блогера" }),
   ).toBeVisible();
   await expect(page.locator(".sidebar")).not.toBeInViewport();
+  await expect(page.locator(".search-bar input")).toHaveCSS("font-size", "16px");
+  await expect(page.locator(".blogger-grid")).toHaveCSS(
+    "grid-template-columns",
+    /^\d+(?:\.\d+)?px$/,
+  );
   await page.screenshot({
     path: "../tmp/catalog-mobile.png",
     fullPage: true,
@@ -201,6 +206,11 @@ test("proposal → counter offer → reserve → revision → acceptance → mut
     b.getByRole("heading", { name: "Отзывы по сделке" }),
   ).toBeVisible();
   await a.screenshot({ path: "../tmp/completed-deal.png", fullPage: true });
+  await a.setViewportSize({ width: 320, height: 800 });
+  await expect(a.locator(".deal-status")).toContainText("Завершена");
+  expect(
+    await a.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
   await ad.close();
   await blog.close();
 });
