@@ -98,7 +98,26 @@ test("catalog desktop and mobile, filters, empty state, detail", async ({
   await expect(
     page.getByRole("heading", { name: "e2e_blogger", exact: true }),
   ).toBeVisible();
+  const restrictions = page.locator(".profile-restrictions");
+  await expect(restrictions).toContainText("Не рекламирует");
+  await expect(restrictions).toContainText("казино, алкоголь");
+  await expect(restrictions).toHaveCSS("font-size", "15px");
+  expect(
+    await restrictions.evaluate((element) => {
+      const stats = element.parentElement.querySelector(".stats-grid");
+      return element.getBoundingClientRect().bottom < stats.getBoundingClientRect().top;
+    }),
+  ).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(restrictions).toBeInViewport();
+  await page.screenshot({ path: "../tmp/profile-restrictions-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".sidebar")).not.toBeInViewport();
+  await expect(restrictions).toBeInViewport();
+  await page.screenshot({
+    path: "../tmp/profile-restrictions-mobile.png",
+    animations: "disabled",
+  });
   await page.goto("/#/");
   await expect(
     page.getByRole("heading", { name: "Найдите своего блогера" }),

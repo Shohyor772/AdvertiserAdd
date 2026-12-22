@@ -22,4 +22,5 @@ for username, role in [('e2e_ad', 'advertiser'), ('e2e_blogger', 'blogger'), ('e
         u.save()
     if role == 'blogger':
         BloggerProfile.objects.get_or_create(user=u, defaults={'platform': 'Telegram', 'subscribers': 24000, 'views': 9000, 'price': 12000, 'category': 'Технологии', 'city': 'Москва', 'female_percent': 70, 'age_min': 18, 'age_max': 30, 'bio': 'Технологии и повседневная жизнь. Объясняю сложное простыми словами.'})
+        BloggerProfile.objects.filter(user=u).update(forbidden_topics='казино, алкоголь')
 print('E2E fixtures ready; user database untouched.')

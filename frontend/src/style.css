@@ -1389,6 +1389,31 @@ input[type="file"]::file-selector-button {
 .profile-info h1 {
   font-size: 28px;
 }
+.profile-restrictions {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid #e9d4ae;
+  border-radius: 9px;
+  background: #fff7e8;
+  color: #6c4a20;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.profile-restrictions svg {
+  flex-shrink: 0;
+}
+.profile-restrictions strong {
+  display: block;
+  font-size: 16px;
+}
+.profile-restrictions p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+}
 .bio {
   font-size: 13px;
   color: #8e968b;

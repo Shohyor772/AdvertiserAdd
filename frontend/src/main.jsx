@@ -1486,6 +1486,15 @@ function BloggerDetail({ id, user, campaignId }) {
               <div className="muted">
                 @{b.username} · {b.category} {b.city && "· " + b.city}
               </div>
+              {b.forbidden_topics?.trim() && (
+                <div className="profile-restrictions">
+                  <ShieldCheck size={22} aria-hidden="true" />
+                  <div>
+                    <strong>Не рекламирует</strong>
+                    <p>{b.forbidden_topics}</p>
+                  </div>
+                </div>
+              )}
               {b.rating && (
                 <p className={b.rating < 4 ? "warning-text" : "rating"}>
                   <Star size={16} />
@@ -1545,12 +1554,6 @@ function BloggerDetail({ id, user, campaignId }) {
                 .
               </p>
               <QualityReport report={b.quality_report} />
-              {b.forbidden_topics && (
-                <div className="info">
-                  <ShieldCheck size={18} />
-                  <span>Не рекламирует: {b.forbidden_topics}</span>
-                </div>
-              )}
             </div>
           </div>
           <div className="panel">
