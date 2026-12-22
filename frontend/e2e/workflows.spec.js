@@ -221,6 +221,9 @@ test("file brief → dispute → support message → administrator refund", asyn
   const route = new URL(a.url()).hash;
   await login(b, "e2e_blogger");
   await b.goto("/" + route);
+  const briefDownload = b.waitForEvent("download");
+  await b.getByRole("button", { name: /^brief(?:_\w+)?\.txt$/ }).click();
+  expect((await briefDownload).suggestedFilename()).toMatch(/^brief(?:_\w+)?\.txt$/);
   await b.getByRole("button", { name: "Принять условия" }).click();
   await a.reload();
   await a.getByRole("button", { name: "Создать тестовый резерв" }).click();

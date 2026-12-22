@@ -116,6 +116,24 @@ class WorkflowTests(APITestCase):
         self.assertEqual(self.client.get('/api/bloggers/', {'price_max': 'abc'}).status_code, 400)
         self.assertEqual(self.client.get('/api/bloggers/', {'price_min': 20, 'price_max': 10}).status_code, 400)
 
+    def test_catalog_sorts_by_price_subscribers_and_rating(self):
+        author = User.objects.create_user('another-blogger')
+        second = BloggerProfile.objects.create(user=author, price=8000, subscribers=15000)
+        for profile, rating in [(self.profile, 3), (second, 5)]:
+            proposal = Proposal.objects.create(advertiser=self.ad, blogger=profile, price=profile.price)
+            deal = Deal.objects.create(proposal=proposal, amount=profile.price, status='completed')
+            Review.objects.create(deal=deal, author=self.ad, target=profile.user, rating=rating)
+
+        for sorting, expected in [
+            ('price', [second.pk, self.profile.pk]),
+            ('-subscribers', [self.profile.pk, second.pk]),
+            ('-rating', [second.pk, self.profile.pk]),
+        ]:
+            with self.subTest(sorting=sorting):
+                response = self.client.get('/api/bloggers/', {'ordering': sorting})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual([row['id'] for row in response.data['results']], expected)
+
     def test_proposal_auth_validation_and_chat(self):
         self.assertEqual(self.client.post('/api/proposals/', {}).status_code, 401)
         self.as_user(self.ad)
@@ -128,6 +146,17 @@ class WorkflowTests(APITestCase):
         self.assertTrue(Notification.objects.filter(user=self.b).exists())
         self.as_user(self.b)
         self.assertEqual(self.client.post('/api/proposals/', {'blogger': self.profile.pk, 'price': 100, 'message': 'test'}).status_code, 403)
+
+    def test_proposal_with_forbidden_topic_is_rejected_before_chat_is_created(self):
+        self.profile.forbidden_topics = 'казино, алкоголь'
+        self.profile.save(update_fields=['forbidden_topics'])
+        self.as_user(self.ad)
+        response = self.client.post('/api/proposals/', {
+            'blogger': self.profile.pk, 'price': 10000, 'message': 'Обзор КАЗИНО',
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Proposal.objects.exists())
+        self.assertFalse(Notification.objects.exists())
 
     def test_private_objects_and_files(self):
         pid = self.proposal()

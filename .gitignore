@@ -117,3 +117,8 @@ build/
 # ============================================
 *.log
 logs/
+
+# Local evidence, database copies, and temporary Office files
+/backups/
+/tmp/
+~$*

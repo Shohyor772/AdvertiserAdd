@@ -2,6 +2,8 @@
 
 Обновлено 15.12.2026. [Полный сценарий защиты](docs/defense.html) · [Краткий показ](docs/demo.md) · [Настройки стенда](docs/local-setup.md) · [Документация](docs/README.md).
 
+Для итоговой сдачи используйте [комплект материалов](docs/README.md#итоговый-комплект-для-сдачи) и [протокол приёмки](docs/validation.md). В протоколе приведены условия тестов, ожидаемые и фактические результаты, дефекты и повторные проверки.
+
 Откройте локальный файл `docs/defense.html` в браузере. В нём есть объяснение ТЗ и UML, действия для трёх ролей и разбор тестов. Двойной щелчок по `unit-tests.cmd` запускает 18 изолированных проверок без обращения к БД.
 
 Платформа для поиска блогеров, согласования рекламы и управления сделками. React обращается к Django REST API. На подготовленном компьютере используется PostgreSQL и кеш Redis. Для нового клона без настроек подключения доступна SQLite.
@@ -18,7 +20,7 @@ python -m venv venv
 venv\Scripts\python.exe -m pip install -r requirements.txt
 # Только если .env ещё не существует:
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
-venv\Scripts\python.exe manage.py backup_database
+if (Test-Path db.sqlite3) { venv\Scripts\python.exe manage.py backup_database }
 venv\Scripts\python.exe manage.py migrate
 npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run build
