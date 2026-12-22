@@ -21,7 +21,7 @@ assert Path(settings.DATABASES['default']['NAME']).resolve()==(settings.BASE_DIR
 call_command('migrate',verbosity=0)
 if not User.objects.exists():
     User.objects.bulk_create([User(username=f'benchmark_{i}',password='!',user_type='blogger') for i in range(5000)],batch_size=500)
-    BloggerProfile.objects.bulk_create([BloggerProfile(user_id=pk,subscribers=pk*100,price=pk*10,category='Technology',city='Moscow',views=pk*20) for pk in User.objects.values_list('id',flat=True)],batch_size=500)
+    BloggerProfile.objects.bulk_create([BloggerProfile(user_id=pk,subscribers=pk*100,price=pk*10,category='Технологии',city='Moscow',views=pk*20) for pk in User.objects.values_list('id',flat=True)],batch_size=500)
 client=Client(HTTP_HOST='localhost')
 path='/api/bloggers/?city=Moscow&price_max=30000&subscribers_min=1000&ordering=-rating'
 for _ in range(3):

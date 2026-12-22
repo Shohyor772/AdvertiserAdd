@@ -116,6 +116,39 @@ class WorkflowTests(APITestCase):
         self.assertEqual(self.client.get('/api/bloggers/', {'price_max': 'abc'}).status_code, 400)
         self.assertEqual(self.client.get('/api/bloggers/', {'price_min': 20, 'price_max': 10}).status_code, 400)
 
+    def test_category_options_include_categories_with_no_profiles(self):
+        self.assertFalse(BloggerProfile.objects.filter(category='Музыка').exists())
+        response = self.client.get('/api/options/')
+        self.assertIn('Музыка', response.data['categories'])
+        self.assertIn('Разное', response.data['categories'])
+
+    def test_profile_and_campaign_reject_categories_outside_the_list(self):
+        self.as_user(self.b)
+        url = '/api/profile/'
+        rejected = self.client.patch(url, {'category': 'Красотаа'})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn('category', rejected.data)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.category, 'Фитнес')
+        self.assertEqual(self.client.patch(url, {'category': 'Музыка'}).data['category'], 'Музыка')
+
+        self.as_user(self.ad)
+        today = timezone.localdate()
+        data = {
+            'title': 'Учебная кампания',
+            'description': 'Обзор',
+            'budget': 2000,
+            'starts_at': str(today),
+            'ends_at': str(today + timedelta(days=2)),
+            'category': 'Случайная новая тема',
+        }
+        rejected = self.client.post('/api/campaigns/', data)
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn('category', rejected.data)
+        accepted = self.client.post('/api/campaigns/', dict(data, category='Музыка'))
+        self.assertEqual(accepted.status_code, 201)
+        self.assertEqual(accepted.data['category'], 'Музыка')
+
     def test_catalog_sorts_by_price_subscribers_and_rating(self):
         author = User.objects.create_user('another-blogger')
         second = BloggerProfile.objects.create(user=author, price=8000, subscribers=15000)

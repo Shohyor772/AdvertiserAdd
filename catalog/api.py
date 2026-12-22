@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer, OpenApiTypes, OpenApiParameter
+from .categories import CATEGORIES
 from .models import *
 from . import gateway
 from .serializers import *
@@ -163,7 +164,7 @@ def options(request):
     import os
     from .integrations import social_enabled
     return Response({
-        'categories': list(BloggerProfile.objects.filter(user__is_active=True).order_by('category').values_list('category', flat=True).distinct()),
+        'categories': list(CATEGORIES),
         'cities': list(BloggerProfile.objects.filter(user__is_active=True).exclude(city='').order_by('city').values_list('city', flat=True).distinct()),
         'platforms': ['Telegram', 'YouTube', 'TikTok'],
         'payment_mode': settings.PAYMENT_MODE, 'commission_percent': settings.COMMISSION_PERCENT,

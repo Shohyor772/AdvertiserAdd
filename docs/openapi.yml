@@ -1922,8 +1922,7 @@ components:
           maximum: 2147483647
           minimum: -2147483648
         category:
-          type: string
-          maxLength: 100
+          $ref: '#/components/schemas/CategoryEnum'
         is_verified:
           type: boolean
           readOnly: true
@@ -2029,8 +2028,7 @@ components:
         description:
           type: string
         category:
-          type: string
-          maxLength: 100
+          $ref: '#/components/schemas/CategoryEnum'
         city:
           type: string
           maxLength: 120
@@ -2096,9 +2094,7 @@ components:
           type: string
           minLength: 1
         category:
-          type: string
-          minLength: 1
-          maxLength: 100
+          $ref: '#/components/schemas/CategoryEnum'
         city:
           type: string
           maxLength: 120
@@ -2153,6 +2149,56 @@ components:
       - average_price
       - category
       - count
+    CategoryEnum:
+      enum:
+      - Авто и мото
+      - Бизнес и финансы
+      - Дом и интерьер
+      - Еда и кулинария
+      - Животные
+      - Здоровье
+      - Игры
+      - Кино и сериалы
+      - Красота
+      - Мода
+      - Музыка
+      - Наука
+      - Новости
+      - Образование
+      - Психология
+      - Путешествия
+      - Развлечения
+      - Семья и дети
+      - Спорт
+      - Технологии
+      - Фитнес
+      - Хобби и творчество
+      - Разное
+      type: string
+      description: |-
+        * `Авто и мото` - Авто и мото
+        * `Бизнес и финансы` - Бизнес и финансы
+        * `Дом и интерьер` - Дом и интерьер
+        * `Еда и кулинария` - Еда и кулинария
+        * `Животные` - Животные
+        * `Здоровье` - Здоровье
+        * `Игры` - Игры
+        * `Кино и сериалы` - Кино и сериалы
+        * `Красота` - Красота
+        * `Мода` - Мода
+        * `Музыка` - Музыка
+        * `Наука` - Наука
+        * `Новости` - Новости
+        * `Образование` - Образование
+        * `Психология` - Психология
+        * `Путешествия` - Путешествия
+        * `Развлечения` - Развлечения
+        * `Семья и дети` - Семья и дети
+        * `Спорт` - Спорт
+        * `Технологии` - Технологии
+        * `Фитнес` - Фитнес
+        * `Хобби и творчество` - Хобби и творчество
+        * `Разное` - Разное
     Deal:
       type: object
       properties:
@@ -2735,9 +2781,7 @@ components:
           maximum: 2147483647
           minimum: -2147483648
         category:
-          type: string
-          minLength: 1
-          maxLength: 100
+          $ref: '#/components/schemas/CategoryEnum'
         city:
           type: string
           maxLength: 120
@@ -2829,8 +2873,7 @@ components:
           maximum: 2147483647
           minimum: -2147483648
         category:
-          type: string
-          maxLength: 100
+          $ref: '#/components/schemas/CategoryEnum'
         is_verified:
           type: boolean
           readOnly: true

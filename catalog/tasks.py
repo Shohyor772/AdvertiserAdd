@@ -5,7 +5,12 @@ from django.utils import timezone
 from .models import BloggerProfile, Campaign, Deal, SavedSearch
 from .services import complete, notify
 
-RELATED_CATEGORIES = {'Фитнес': ['Спорт', 'ЗОЖ', 'Здоровье'], 'Спорт': ['Фитнес', 'ЗОЖ'], 'Красота': ['Мода', 'Здоровье'], 'Технологии': ['Игры', 'Образование']}
+RELATED_CATEGORIES = {
+    'Фитнес': ['Спорт', 'Здоровье'],
+    'Спорт': ['Фитнес', 'Здоровье'],
+    'Красота': ['Мода', 'Здоровье'],
+    'Технологии': ['Игры', 'Образование'],
+}
 
 
 @shared_task
@@ -21,7 +26,7 @@ def match_campaign(campaign_id):
         candidates = candidates.alias(category_lower=FoldText('category'))
         matched = candidates.filter(category_lower=c.category.lower())
         if not matched.exists():
-            related = RELATED_CATEGORIES.get(c.category.capitalize(), [])
+            related = RELATED_CATEGORIES.get(c.category, [])
             matched = candidates.filter(category_lower__in=[s.lower() for s in related])
         existing = set(c.matched_bloggers.values_list('id', flat=True))
         new = []

@@ -12,6 +12,13 @@ test("demo YouTube sign-in imports statistics without leaving localhost", async 
   await page.getByRole("button", { name: "Продолжить в деморежиме" }).click();
   await expect(page.getByText(/Импорт статистики/)).toBeVisible();
   await expect(page.locator('input[name="subscribers"]')).toHaveValue("24500");
+  const category = page.getByLabel("Тематика", { exact: true });
+  await expect(category).toHaveValue("Разное");
+  await category.selectOption("Музыка");
+  await page.getByRole("button", { name: "Сохранить профиль" }).click();
+  await expect(page.getByText("Профиль обновлён", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(category).toHaveValue("Музыка");
   expect(external).toEqual([]);
 });
 
@@ -282,7 +289,7 @@ test("campaign → persisted response → linked proposal; moderator blocks and 
   await a.getByRole("button", { name: "Новая кампания" }).click();
   const title = "Учебный подбор " + Date.now();
   await a.getByLabel("Название", { exact: true }).fill(title);
-  await a.getByLabel("Тематика", { exact: true }).fill("Технологии");
+  await a.getByLabel("Тематика", { exact: true }).selectOption("Технологии");
   await a.getByLabel("Общий бюджет, ₽").fill("20000");
   const now = new Date();
   await a

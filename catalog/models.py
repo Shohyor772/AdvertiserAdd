@@ -3,12 +3,14 @@ from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 import uuid
 
+from .categories import CATEGORIES, CATEGORY_CHOICES, OTHER_CATEGORY
+
 class BloggerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='blogger_profile')
     platform = models.CharField(max_length=50, default='Telegram')
     subscribers = models.IntegerField(default=0)
     price = models.IntegerField(default=0)
-    category = models.CharField(max_length=100, default='Разное')
+    category = models.CharField(max_length=100, choices=CATEGORY_CHOICES, default=OTHER_CATEGORY)
     is_verified = models.BooleanField(default=False)
     city = models.CharField(max_length=120, blank=True, db_index=True)
     bio = models.TextField(blank=True)
@@ -28,6 +30,7 @@ class BloggerProfile(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['category', 'price']), models.Index(fields=['platform', 'subscribers'])]
+        constraints = [models.CheckConstraint(condition=models.Q(category__in=CATEGORIES), name='blogger_category_allowed')]
 
     def __str__(self):
         return f"{self.user.username} - {self.platform}"
@@ -64,7 +67,7 @@ class Campaign(models.Model):
     advertiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='campaigns')
     title = models.CharField(max_length=160)
     description = models.TextField()
-    category = models.CharField(max_length=100)
+    category = models.CharField(max_length=100, choices=CATEGORY_CHOICES)
     city = models.CharField(max_length=120, blank=True)
     budget = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     starts_at = models.DateField()
@@ -78,6 +81,7 @@ class Campaign(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [models.CheckConstraint(condition=models.Q(category__in=CATEGORIES), name='campaign_category_allowed')]
 
 
 class ChatMessage(models.Model):

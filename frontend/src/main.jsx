@@ -209,6 +209,27 @@ function Select({ label, name, children, ...props }) {
     </div>
   );
 }
+function CategorySelect({ categories, defaultValue = "" }) {
+  return (
+    <Select
+      key={categories.length}
+      label="Тематика"
+      name="category"
+      defaultValue={defaultValue}
+      disabled={!categories.length}
+      required
+    >
+      <option value="" disabled>
+        Выберите тематику
+      </option>
+      {categories.map((category) => (
+        <option key={category} value={category}>
+          {category}
+        </option>
+      ))}
+    </Select>
+  );
+}
 function TextArea({ label, name, ...props }) {
   return (
     <label className="field">
@@ -360,7 +381,11 @@ function App() {
     );
   else if (route === "/chats") content = user ? <ChatList /> : <NeedLogin />;
   else if (route === "/campaigns")
-    content = user ? <Campaigns user={user} /> : <NeedLogin />;
+    content = user ? (
+      <Campaigns user={user} categories={opts.categories} />
+    ) : (
+      <NeedLogin />
+    );
   else if (route === "/profile")
     content = user ? (
       <Profile user={user} setUser={setUser} opts={opts} />
@@ -2249,7 +2274,7 @@ function Chat({ id, user, opts }) {
   );
 }
 
-function Campaigns({ user }) {
+function Campaigns({ user, categories }) {
   const [page, setPage] = useState(1);
   const { data, error, loading, refresh } = useLoad("campaigns/?page=" + page),
     [create, setCreate] = useState(false);
@@ -2265,7 +2290,11 @@ function Campaigns({ user }) {
         }
       >
         {user.user_type === "advertiser" && (
-          <button className="button primary" onClick={() => setCreate(!create)}>
+          <button
+            className="button primary"
+            onClick={() => setCreate(!create)}
+            disabled={!categories.length}
+          >
             <Plus size={17} />
             {create ? "Закрыть форму" : "Новая кампания"}
           </button>
@@ -2288,7 +2317,7 @@ function Campaigns({ user }) {
           >
             <div className="form-grid">
               <Field label="Название" name="title" required maxLength="160" />
-              <Field label="Тематика" name="category" required />
+              <CategorySelect categories={categories} />
               <Field
                 label="Общий бюджет, ₽"
                 name="budget"
@@ -2615,11 +2644,9 @@ function Profile({ user, setUser, opts }) {
                     type="url"
                     defaultValue={data.channel_url}
                   />
-                  <Field
-                    label="Тематика"
-                    name="category"
+                  <CategorySelect
+                    categories={opts.categories}
                     defaultValue={data.category}
-                    required
                   />
                   <Field label="Город" name="city" defaultValue={data.city} />
                   {[
